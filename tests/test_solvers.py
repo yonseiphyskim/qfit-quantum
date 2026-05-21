@@ -59,7 +59,7 @@ class TestQUBOSolver:
     target = np.array([2.0, 3.0, 7.0])
     models = np.array([[6.0, 0.0, 0.0], [0.0, 9.0, 0.0], [0.0, 0.0, 21.0]])
 
-    def expected_objective(self, weights: NDArray[np.float_]) -> float:
+    def expected_objective(self, weights: NDArray[np.float64]) -> float:
         return np.sum(np.square(np.inner(self.models, weights) - self.target))
 
     def test_qubo_solver_with_threshold(
@@ -132,7 +132,7 @@ class TestQUBOSolverReuse:
         """Instantiate a solver within the scope of this class, to be re-used."""
         return solver_class(self.target, self.models)
 
-    def expected_objective(self, expected_weights: NDArray[np.float_]) -> float:
+    def expected_objective(self, expected_weights: NDArray[np.float64]) -> float:
         return np.sum(np.square(np.inner(self.models, expected_weights) - self.target))
 
     def test_qubo_solver_with_threshold_and_cardinality_1(

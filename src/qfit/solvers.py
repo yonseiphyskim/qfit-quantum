@@ -39,10 +39,10 @@ class GenericSolver(ABC):
     driver: Optional[ModuleType]
 
     # Instance variables
-    target: NDArray[np.float_]  # 1D array of shape (n_voxels,)
-    models: NDArray[np.float_]  # 2D array of shape (n_models, n_voxels,)
+    target: NDArray[np.float64]  # 1D array of shape (n_voxels,)
+    models: NDArray[np.float64]  # 2D array of shape (n_models, n_voxels,)
 
-    weights: Optional[NDArray[np.float_]] = None
+    weights: Optional[NDArray[np.float64]] = None
     objective_value: Optional[float] = None
 class QPSolver(GenericSolver):
     """Finds the combination of conformer-occupancies that minimizes difference density.
