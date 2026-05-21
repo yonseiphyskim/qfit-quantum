@@ -387,11 +387,16 @@ class _BaseQFit(ABC):
         if do_BIC_selection:
             # Iteratively test decreasing values of the threshold parameter tdmin (threshold)
             # to determine if the better fit (RSS) justifies the use of a more complex model (k)
+            #
+            # Note: the BIC loop varies the *threshold* (t_min) while keeping the
+            # cardinality constraint (K_max) fixed at the value supplied by the caller.
+            # Earlier versions passed cardinality=None here, which raised a TypeError
+            # in compute_qubo_coeffs because the penalty terms multiply by `cardinality`.
             qubo_solutions = []
             logger.info("Starting BIC loop over thresholds: %s", loop_range)
             for threshold in loop_range:
                 logger.info("Threshold=%.3f — running QUBO solve", threshold)
-                solver.solve_qubo(cardinality=None, threshold=threshold)
+                solver.solve_qubo(cardinality=cardinality, threshold=threshold)
                 rss = solver.objective_value * self._voxel_volume
                 n = len(self._target)
                 natoms = self._coor_set[0].shape[0]

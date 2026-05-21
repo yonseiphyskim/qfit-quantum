@@ -203,6 +203,14 @@ class CVXPYSolver(QPSolver, QUBOSolver):
         # -----------------------------
         if tmin is None:
             tmin = 0.2 if threshold is None else threshold
+        # -----------------------------
+        # Handle cardinality logic
+        # -----------------------------
+        # Guard against `cardinality=None` reaching the algebra below.
+        # When unspecified, fall back to the function-level default (3),
+        # which matches the `_ligand_cardinality` setting in QFitOptions.
+        if cardinality is None:
+            cardinality = 3
         # ------------------------------------------------------------
         # Prepare data
         # ------------------------------------------------------------
@@ -267,13 +275,21 @@ class CVXPYSolver(QPSolver, QUBOSolver):
         ])
         
         # ------------------------------------------------------------
-        # Sum-to-cardinality constraint  (Σ z ≤ cardinality)
+        # Sum-to-cardinality constraint  (Σ z + s_4 = K_max)
+        #
+        # Paper Eq. 13:  Σ_i z_i + s_4 = K_max,  s_4 ≥ 0
+        # Penalty form:  λ_3 (Σ z_i + s_4 - K_max)^2
+        #
+        # The slack s_4 is unary-encoded over K binary bits k_j ∈ {0,1}:
+        #     s_4 = Σ_j k_j   (integer slack, range [0, K])
+        # This gives a clean symmetric quadratic form and supports
+        # K_max up to K (=10) without representation loss.
         # ------------------------------------------------------------
         Q_sum2 = lam3 * np.block([
-             [np.outer(c, c), Delta*np.outer(c, d)],
-             [np.outer(d, c), Delta*np.outer(d, d)]
-        ])     
-        c_sum2 = -2 * lam3 * cardinality * np.concatenate([c, Delta*d])
+             [np.outer(c, c), np.outer(c, d)],
+             [np.outer(d, c), np.outer(d, d)]
+        ])
+        c_sum2 = -2 * lam3 * cardinality * np.concatenate([c, d])
         const_sum2 = lam3 * cardinality**2
         # ------------------------------------------------------------
         # Combine into single block matrix
