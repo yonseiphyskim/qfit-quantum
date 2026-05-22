@@ -1,55 +1,57 @@
-## Advanced qFit-Quantum features and options
+# Example data and usage scenarios
 
-Some of the advanced and specialized options available in qFit-Quantum are demonstrated below. The PDB and map files for each of the examples are placed within their corresponding folders.
+This directory contains the input files used to demonstrate qFit-Quantum on representative ligand cases. Each example reuses the standard `qfit_ligand` workflow described in the [root README](../README.md); the variations below differ only in the type of input map (composite omit, event, cryo-EM).
 
-> **Note:** This repository focuses on ligand multiconformer modeling (X-ray and cryo-EM). Full protein modeling with `qfit_protein` is supported in the codebase but is not demonstrated here, as it invokes the D-Wave QUBO solver per residue and consumes significant solver time. For protein-level examples, refer to the original [qFit-3.0 repository](https://github.com/ExcitedStates/qfit-3.0).
+> **Scope.** This repository is intentionally limited to ligand multiconformer modeling. Full-protein modeling with `qfit_protein` is outside the scope of this repository and is not demonstrated here. For protein-level examples, see the original [qFit-3.0 repository](https://github.com/ExcitedStates/qfit-3.0).
 
-### 1. Modeling alternate conformers of a ligand (X-ray)
+## 1. Ligand on a composite omit map (X-ray)
 
-To generate a composite omit map for ligands, we recommend running without accounting for bulk solvent.
+The composite omit map is the recommended input for X-ray ligand modeling because it reduces model bias. To generate one, run without bulk-solvent correction:
 
-`phenix.composite_omit_map input.mtz model.pdb omit-type=refine exclude_bulk_solvent=True`
+```bash
+phenix.composite_omit_map input.mtz model.pdb omit-type=refine exclude_bulk_solvent=True
+```
 
-To model alternate conformers of ligands, the command line tool *qfit_ligand*
-should be used:
+Then run `qfit_ligand` with the appropriate selection. The number of sampled ligand conformers can be controlled with `-nc` (defaults: 5,000 for ligands with fewer than 25 heavy atoms, 7,000 otherwise). The `-p` flag enables parallel execution.
 
-`qfit_ligand [COMPOSITE_OMIT_MAP_FILE] -l [LABEL] [PDB_FILE] [CHAIN,LIGAND] -sm [SMILES]`
+Example (PDB: 4MS6):
 
-Where *LIGAND* corresponds to the numeric identifier of the ligand on the PDB
-(aka res. number). The main output file is named *multiconformer_ligand_bound_with_protein.pdb*
+```bash
+qfit_ligand qfit_ligand_example/4ms6_composit_map.mtz \
+  qfit_ligand_example/4ms6.pdb \
+  -l 2FOFCWT,PH2FOFCWT A,702 \
+  -sm 'C1C[C@H](NC1)C(=O)CCC(=O)N2CCC[C@H]2C(=O)O' -nc 7000
+```
 
-If you wish to specify the number of ligand conformers for qFit to sample, use the flag `-nc [NUM_CONFS]`. The default number is set to 5,000 for ligands smaller than 25 heavy atoms, and 7,000 otherwise. In addition, the *qfit_ligand* program can be executed in parallel and the number of concurrent processes can be adjusted using the *-p* flag.
+The main output is `multiconformer_ligand_bound_with_protein.pdb`. To refine it:
 
-Using the example 4MS6:
+```bash
+qfit_final_refine_ligand.sh 4ms6.mtz
+```
 
-`qfit_ligand qfit_ligand_example/4ms6_composite_map.mtz -l 2FOFCWT,PH2FOFCWT qfit_ligand_example/4ms6.pdb A,702 -sm 'C1C[C@H](NC1)C(=O)CCC(=O)N2CCC[C@H]2C(=O)O' -nc 7000`
+## 2. Ligand on an event map
 
-To refine *multiconformer_ligand_bound_with_protein.pdb*, use the following command
+For event maps (e.g., from PanDDA), the map labels differ and resolution must be specified:
 
-`qfit_final_refine_ligand.sh 4ms6.mtz`
+```bash
+qfit_ligand qfit_ligand_example/x3200_event_map.native.ccp4 \
+  qfit_ligand_example/singl_conf_x3200_pandda_model.pdb \
+  -l FWT,PHWT -r 1.05 A,201 \
+  -sm 'O=C1CCCN1NC2=NC=NC=C2C3=C(F)C=CC=N3'
+```
 
-### 2. Modeling alternate conformers of a ligand on an event map
+## 3. Ligand on a cryo-EM map
 
-To run *qfit_ligand* on an event map, you must change the labels and include the resolution.
+Use `-em_lig` to reduce overfitting risk, and specify the resolution:
 
-`qfit_ligand [EVENT_MAP_FILE] -l [LABEL] [PDB_FILE] -r [RESOLUTION] [CHAIN,LIGAND] -sm [SMILES]`
+```bash
+qfit_ligand EMD-17513.map qfit_cryoem_example/8P70.pdb \
+  -r 2.0 A,201 \
+  -sm 'O=C1CCCN1NC2=NC=NC=C2C3=C(F)C=CC=N3' -em_lig
+```
 
-Using the example x3200:
+The cryo-EM map can be downloaded from [EMDB (EMD-17513)](https://www.ebi.ac.uk/emdb/EMD-17513). To refine the output:
 
-`qfit_ligand qfit_ligand_example/x3200_event_map.native.ccp4 -l FWT,PHWT qfit_ligand_example/singl_conf_x3200_pandda_model.pdb -r 1.05 A,201 -sm 'O=C1CCCN1NC2=NC=NC=C2C3=C(F)C=CC=N3'`
-
-### 3. Modeling alternate conformers of a ligand on a cryo-EM map
-
-To run *qfit_ligand* on a cryo-EM map, we suggest using the flag `-em_lig` to reduce the risk of overfitting. You must also include the resolution.
-
-`qfit_ligand [MAP] [PDB_FILE] -r [RESOLUTION] [CHAIN,LIGAND] -sm [SMILES] -em_lig`
-
-Using the example 8P70:
-
-`qfit_ligand EMD-17513.map qfit_cryoem_example/8P70.pdb -r 2.0 A,201 -sm 'O=C1CCCN1NC2=NC=NC=C2C3=C(F)C=CC=N3' -em_lig`
-
-The cryo-EM map can be downloaded from: https://www.ebi.ac.uk/emdb/EMD-17513
-
-To refine *multiconformer_ligand_bound_with_protein.pdb*, use the following command
-
-`qfit_final_refine_cryoem_ligand.sh EMD-17513.map 2.0`
+```bash
+qfit_final_refine_cryoem_ligand.sh EMD-17513.map 2.0
+```
