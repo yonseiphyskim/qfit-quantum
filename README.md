@@ -2,52 +2,53 @@
 
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 
-**qFit-Quantum** extends [qFit](https://github.com/ExcitedStates/qfit-3.0) by replacing the classical Mixed-Integer Quadratic Programming (MIQP) occupancy solver with a Quadratic Unconstrained Binary Optimization (QUBO) formulation solved on D-Wave quantum-classical hybrid hardware.
+**qFit-Quantum** is an extension of [qFit](https://github.com/ExcitedStates/qfit-3.0) that replaces the classical Mixed-Integer Quadratic Programming (MIQP) occupancy solver with a Quadratic Unconstrained Binary Optimization (QUBO) formulation, solved on D-Wave's quantum–classical hybrid hardware.
 
-qFit is a collection of programs for modeling multiconformer protein structures from X-ray crystallography and cryo-EM density maps. In the multiconformer optimization pipeline, selecting which conformers to include and determining their occupancies is a combinatorial optimization problem. qFit-Quantum reformulates this step as a QUBO and solves it via quantum annealing, enabling broader search of the solution space while maintaining or improving model quality.
-
+qFit is a suite of programs for modeling multiconformer protein structures from X-ray crystallography and cryo-EM density maps. In the multiconformer optimization pipeline, choosing which candidate conformers to include and assigning their occupancies is a discrete combinatorial problem. qFit-Quantum reformulates this final selection step as a QUBO and submits it to a quantum-annealing hybrid solver, providing a quantum-compatible backend for ligand multiconformer modeling.
 
 ## What's Different from qFit-3.0
 
-The original qFit-3.0 solves the conformer selection problem using a two-stage **QP → MIQP** pipeline. MIQP uses hard constraints (sum-to-one, minimum occupancy threshold, cardinality limit) that can exclude viable low-occupancy conformers from the search space. Additionally, MIQP is NP-hard and its computational cost grows rapidly with the number of candidate conformers.
+The original qFit-3.0 solves the conformer-selection problem with a two-stage **QP → MIQP** pipeline. The MIQP uses hard constraints (sum-to-one, minimum occupancy, cardinality limit) and is NP-hard, with computational cost that grows rapidly as the number of candidate conformers increases.
 
-qFit-Quantum replaces the MIQP stage with a **QP → QUBO** pipeline:
+qFit-Quantum replaces only the final discrete-selection stage with a **QP → QUBO** pipeline:
 
-1. **QUBO formulation** — Continuous occupancy weights are discretized via unary encoding (each w_i is represented as a sum of K binary variables scaled by Δ = 1/K). Inequality constraints (sum-to-one, upper/lower bounds, cardinality) are converted to equality constraints using slack variables, then incorporated into the objective as quadratic penalty terms with Lagrange multipliers λ.
+1. **QUBO formulation.** Continuous occupancy weights are discretized via unary encoding (`w_i = Δ · Σ_k y_ik` with `K = 10` and `Δ = 0.1`). The MIQP inequality constraints (sum-to-one, upper/lower occupancy bounds, cardinality) are converted to equality constraints with non-negative slack variables and incorporated into the objective as quadratic penalty terms (λ₀–λ₃ = 100). The resulting QUBO matrix is symmetrized via `Q ← (Q + Qᵀ)/2`.
 
-2. **Quantum annealing** — The resulting QUBO matrix is submitted to D-Wave's `LeapHybridSampler`. Quantum tunneling allows the solver to escape local minima more efficiently than classical branch-and-bound methods, enabling faster exploration of the combinatorial search space.
+2. **Hybrid quantum–classical optimization.** The QP stage is solved classically with [CVXPY](https://www.cvxpy.org); only the final discrete selection is delegated to D-Wave's [LeapHybridSampler](https://docs.dwavesys.com/docs/latest/c_solver_parameters.html), which combines classical decomposition with quantum-annealing subroutines.
 
-3. **Soft constraints** — Unlike MIQP's hard constraints, the penalty-based approach allows the solver to accept slight constraint violations when the density-fit improvement outweighs the penalty cost. This results in more flexible conformer selection, often recovering additional low-occupancy states supported by the experimental density.
+3. **Paired benchmark.** Candidate conformer generation, calculated densities, initial QP occupancy estimates, BIC-based model selection, and Phenix refinement are kept identical between the MIQP and QUBO workflows. Differences between the two pipelines arise solely from the final discrete-selection backend.
 
-Key code changes are localized to `src/qfit/solvers.py` (QUBO coefficient assembly and D-Wave integration), `src/qfit/qfit.py` (solver dispatch), and CLI options (`--qubo-solver` replaces `--miqp-solver`).
+Across an 83-entry paired X-ray ligand benchmark, QUBO-based selection improved the balance between ligand RSCC and torsion strain in the majority of entries, with weaker dependence of solver runtime on the number of logical binary variables. See the accompanying paper for full results.
 
-> **Note:** This repository focuses on **ligand** multiconformer modeling (X-ray and cryo-EM). Full protein modeling with `qfit_protein` is supported in the codebase but is not demonstrated here, as it invokes the D-Wave QUBO solver per residue and consumes significant solver time. For protein-level examples, refer to the original [qFit-3.0 repository](https://github.com/ExcitedStates/qfit-3.0).
+Key code changes are localized to `src/qfit/solvers.py` (QUBO coefficient assembly, D-Wave integration) and `src/qfit/qfit.py` (solver dispatch and BIC loop). CLI options use `--qubo-solver` in place of `--miqp-solver`.
 
+> **Scope.** This repository is intentionally limited to **ligand** multiconformer modeling (X-ray and cryo-EM). Full-protein modeling with `qfit_protein` is outside the scope of this repository: it invokes the QUBO solver per residue and consumes excessive solver time on the hybrid backend, and is not part of the accompanying paper. For protein-level multiconformer modeling, see the original [qFit-3.0 repository](https://github.com/ExcitedStates/qfit-3.0).
 
 ## Citation
 
-> **[Paper title placeholder]**
-> [Author list placeholder]
-> [Journal/preprint placeholder] ([year])
-> [DOI/link placeholder]
+If you use qFit-Quantum, please cite:
+
+> **Multiconformer Ligand Optimization with Quantum Annealing**  
+> Jiyun Lee, Haeseong Kim, Junho Lee, Joonsuk Huh  
+> *Manuscript in preparation* (2026)
 
 Please also cite the original qFit papers:
 
-- [Wankowicz SA et al. Uncovering Protein Ensembles: Automated Multiconformer Model Building for X-ray Crystallography and Cryo-EM. eLife. (2024)](https://doi.org/10.7554/eLife.90606.3)
+- [Wankowicz SA et al. Uncovering Protein Ensembles: Automated Multiconformer Model Building for X-ray Crystallography and Cryo-EM. eLife (2024)](https://doi.org/10.7554/eLife.90606.3)
 - [Riley BT et al. qFit 3: Protein and ligand multiconformer modeling for X-ray crystallographic and single-particle cryo-EM density maps. Protein Sci. 30, 270–285 (2021)](https://dx.doi.org/10.1002/pro.4001)
-- [Keedy DA et al. Exposing Hidden Alternative Backbone Conformations in X-ray Crystallography Using qFit. PLoS Comput. Biol. 11, e1004507 (2015)](https://dx.doi.org/10.1371/journal.pcbi.1004507)
+- [van Zundert GCP et al. qFit-ligand Reveals Widespread Conformational Heterogeneity of Drug-Like Molecules in X-Ray Electron Density Maps. J. Med. Chem. 61, 11183–11198 (2018)](https://dx.doi.org/10.1021/acs.jmedchem.8b01292)
+- [Keedy DA, Fraser JS, van den Bedem H. Exposing Hidden Alternative Backbone Conformations in X-ray Crystallography Using qFit. PLoS Comput. Biol. 11, e1004507 (2015)](https://dx.doi.org/10.1371/journal.pcbi.1004507)
 
-As this software relies on CVXPY, please also cite:
-- [Agrawal et al. A Rewriting System for Convex Optimization Problems. J. Control and Decision. (2018).](https://arxiv.org/abs/1709.04494)
-- [Diamond & Boyd. CVXPY: A Python-Embedded Modeling Language for Convex Optimization. JMLR. (2016)](https://www.jmlr.org/papers/volume17/15-408/15-408.pdf)
-
+Because this software relies on CVXPY, please also cite:
+- [Agrawal et al. A Rewriting System for Convex Optimization Problems. J. Control and Decision (2018)](https://arxiv.org/abs/1709.04494)
+- [Diamond & Boyd. CVXPY: A Python-Embedded Modeling Language for Convex Optimization. JMLR (2016)](https://www.jmlr.org/papers/volume17/15-408/15-408.pdf)
 
 ## Installation
 
-### 1. Clone and create environment
+### 1. Clone and create the environment
 
 ```bash
-git clone -b main https://github.com/yonseiphyskim/qfit-quantum.git
+git clone https://github.com/yonseiphyskim/qfit-quantum.git
 cd qfit-quantum
 mamba env create -f environment.yml
 mamba activate qfit-quantum
@@ -62,7 +63,7 @@ A [D-Wave Leap](https://cloud.dwavesys.com/leap/) account is required to run the
 dwave config create
 ```
 
-This will prompt for your API token and endpoint. Verify your setup with:
+You will be prompted for your API token and endpoint. Verify your setup with:
 
 ```bash
 dwave ping
@@ -70,27 +71,26 @@ dwave ping
 
 For details, see the [D-Wave Ocean documentation](https://docs.ocean.dwavesys.com/en/stable/overview/install.html).
 
-### Advanced
+### Manual environment (advanced)
 
-If you prefer to manage environments manually, qFit-Quantum requires:
+If you prefer to manage dependencies manually, qFit-Quantum requires:
 
 - [Python 3.9+](https://python.org)
 - [numpy](https://numpy.org), [scipy](https://scipy.org)
 - [cvxpy](https://www.cvxpy.org)
 - [dimod](https://docs.ocean.dwavesys.com/en/stable/docs_dimod/), [dwave-system](https://docs.ocean.dwavesys.com/en/stable/docs_system/sdk_index.html)
 
-
 ## Usage
 
 ### Ligand modeling (X-ray)
 
-To model alternate conformations of ligands, first generate a composite omit map excluding bulk solvent:
+To model alternate ligand conformations, first generate a composite omit map excluding bulk solvent:
 
 ```bash
 phenix.composite_omit_map input.mtz model.pdb omit-type=refine exclude_bulk_solvent=True
 ```
 
-Then run qFit-ligand:
+Then run qfit_ligand:
 
 ```bash
 qfit_ligand [COMPOSITE_OMIT_MAP_FILE] [PDB_FILE] -l [LABELS] [SELECTION] -sm [SMILES]
@@ -107,7 +107,7 @@ qfit_ligand example/qfit_ligand_example/4ms6_composit_map.mtz \
 
 ### Ligand modeling (cryo-EM)
 
-For cryo-EM maps, use the `-em_lig` flag to reduce the risk of overfitting. The resolution must also be provided:
+For cryo-EM maps, use the `-em_lig` flag to reduce overfitting risk. Resolution must also be provided:
 
 ```bash
 qfit_ligand [MAP_FILE] [PDB_FILE] -r [RESOLUTION] [SELECTION] -sm [SMILES] -em_lig
@@ -130,21 +130,10 @@ After running, perform a final refinement:
 qfit_final_refine_cryoem_ligand.sh EMD-17513.map 2.0
 ```
 
-More options and examples are in the [example](example/README.md) directory.
-
-
-## Contributing
-
-qFit uses [Black](https://github.com/psf/black) for code formatting. Before committing:
-
-```bash
-python3 -m pip install --user black
-git config core.hooksPath .githooks/
-```
-
+More options and examples are in the [`example/`](example/) directory.
 
 ## License
 
-The code is licensed under the MIT licence (see `LICENSE`).
+The code is licensed under the MIT license (see `LICENSE`).
 
-Several modules were taken from the `pymmlib` package, originally licensed under the Artistic License 2.0. See the `licenses` directory for details.
+Several modules were originally taken from the `pymmlib` package, licensed under the Artistic License 2.0. See the `licenses/` directory for details.
