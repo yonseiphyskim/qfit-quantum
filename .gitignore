@@ -12,3 +12,8 @@ conformer_*.pdb
 multiconformer_*.pdb
 ligand.pdb
 qfit.log
+
+# Compiled C extensions (built by `pip install -e .`)
+*.so
+*.pyd
+*.dylib
