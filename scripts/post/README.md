@@ -1,6 +1,7 @@
 # qFit-Quantum post-processing scripts
 
 If you use this software, please cite:
+- Lee J, Kim H, Lee J, Huh J. *Multiconformer Ligand Optimization with Quantum Annealing*. Manuscript in preparation (2026).
 - [Wankowicz SA, Ravikumar A, Sharma S, Riley BT, Raju A, Hogan DW, van den Bedem H, Keedy DA, & Fraser JS. Uncovering Protein Ensembles: Automated Multiconformer Model Building for X-ray Crystallography and Cryo-EM. eLife. (2023).](https://www.biorxiv.org/content/10.1101/2023.06.28.546963v2.abstract)
 - [Riley BT, Wankowicz SA, et al. qFit 3: Protein and ligand multiconformer modeling for X-ray crystallographic and single-particle cryo-EM density maps. Protein Sci. 30, 270–285 (2021)](https://dx.doi.org/10.1002/pro.4001)
 - [van Zundert, G. C. P. et al. qFit-ligand Reveals Widespread Conformational Heterogeneity of Drug-Like Molecules in X-Ray Electron Density Maps. J. Med. Chem. 61, 11183–11198 (2018)](https://dx.doi.org/10.1021/acs.jmedchem.8b01292)
@@ -120,7 +121,7 @@ OUTPUT: SMILES string written to console
 
 
 ### 9. Get Ligand Occupancy
-This script will take in a PDB and ligand code and return the occupancy and b-factors of each ligand conformer.
+This script computes the weighted root mean squared fluctuation (RMSF) for each amino acid residue across the multiconformer model. RMSF is computed as the occupancy-weighted variance of atomic positions across the residue's alternate conformers.
 
 INPUT: PDB file, name of PDB, name of ligand
 
@@ -131,7 +132,7 @@ example:
 
 ### 10. Get Root Mean Squared Fluctuations (RMSF) for each residue
 
-This script will take in a PDB and ligand code and return the occupancy and b-factors of each ligand conformer.
+This script computes the weighted root mean squared fluctuation (RMSF) for each amino acid residue across the multiconformer model. RMSF is computed as the occupancy-weighted variance of atomic positions across the residue's alternate conformers.
 
 INPUT: PDB file, PDB name
 
