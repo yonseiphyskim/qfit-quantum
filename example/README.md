@@ -1,57 +1,140 @@
 # Example data and usage scenarios
 
-This directory contains the input files used to demonstrate qFit-Quantum on representative ligand cases. Each example reuses the standard `qfit_ligand` workflow described in the [root README](../README.md); the variations below differ only in the type of input map (composite omit, event, cryo-EM).
+This directory contains representative ligand cases used to demonstrate `qfit_ligand`,
+the ligand multiconformer modeling workflow of qFit-Quantum. Each example reuses the
+standard pipeline described in the [root README](../README.md); they differ only in the
+type of input map (X-ray composite omit map vs. cryo-EM map).
 
-> **Scope.** This repository is intentionally limited to ligand multiconformer modeling. Full-protein modeling with `qfit_protein` is outside the scope of this repository and is not demonstrated here. For protein-level examples, see the original [qFit-3.0 repository](https://github.com/ExcitedStates/qfit-3.0).
+The three examples correspond to the case studies highlighted in the accompanying paper
+(Fig. 7 and Fig. 8). The deposited PDB coordinates are included in this repository;
+experimental maps must be downloaded separately from RCSB or EMDB as noted below.
 
-## 1. Ligand on a composite omit map (X-ray)
+> **Scope.** This repository is intentionally limited to ligand multiconformer modeling.
+> Full-protein modeling with `qfit_protein` is outside the scope of this repository and
+> is not demonstrated here. For protein-level examples, see the original
+> [qFit-3.0 repository](https://github.com/ExcitedStates/qfit-3.0).
 
-The composite omit map is the recommended input for X-ray ligand modeling because it reduces model bias. To generate one, run without bulk-solvent correction:
+## Summary of provided examples
 
-```bash
-phenix.composite_omit_map input.mtz model.pdb omit-type=refine exclude_bulk_solvent=True
-```
+| Case  | Method  | PDB file                          | Ligand | Chain | Residue | Notes                                  |
+|-------|---------|-----------------------------------|--------|-------|---------|----------------------------------------|
+| 7L0K  | X-ray   | `qfit_ligand_example/7L0K.pdb`    | XE7    | A     | 1001    | Paper Fig. 7A                          |
+| 2VWX  | X-ray   | `qfit_ligand_example/2VWX.pdb`    | 7X4    | A     | 1889    | Paper Fig. 7B                          |
+| 8P78  | Cryo-EM | `qfit_cryoem_example/8P78.pdb`    | 1QK    | J     | 401     | Paper Fig. 8; map EMD-17521            |
 
-Then run `qfit_ligand` with the appropriate selection. The number of sampled ligand conformers can be controlled with `-nc` (defaults: 5,000 for ligands with fewer than 25 heavy atoms, 7,000 otherwise). The `-p` flag enables parallel execution.
+For each case, you will need:
+- The deposited PDB file (included in this repository).
+- The corresponding experimental map (downloaded from RCSB for X-ray, EMDB for cryo-EM).
+- The ligand SMILES (provided below).
 
-Example (PDB: 4MS6):
+## 1. X-ray example — 7L0K (paper Fig. 7A)
 
-```bash
-qfit_ligand qfit_ligand_example/4ms6_composit_map.mtz \
-  qfit_ligand_example/4ms6.pdb \
-  -l 2FOFCWT,PH2FOFCWT A,702 \
-  -sm 'C1C[C@H](NC1)C(=O)CCC(=O)N2CCC[C@H]2C(=O)O' -nc 7000
-```
+PDB 7L0K is one of the X-ray case studies featured in the paper, where QUBO-based
+selection retained the same number of refined conformers as MIQP while improving
+agreement with the deposited alternate ligand state.
 
-The main output is `multiconformer_ligand_bound_with_protein.pdb`. To refine it:
-
-```bash
-qfit_final_refine_ligand.sh 4ms6.mtz
-```
-
-## 2. Ligand on an event map
-
-For event maps (e.g., from PanDDA), the map labels differ and resolution must be specified:
-
-```bash
-qfit_ligand qfit_ligand_example/x3200_event_map.native.ccp4 \
-  qfit_ligand_example/singl_conf_x3200_pandda_model.pdb \
-  -l FWT,PHWT -r 1.05 A,201 \
-  -sm 'O=C1CCCN1NC2=NC=NC=C2C3=C(F)C=CC=N3'
-```
-
-## 3. Ligand on a cryo-EM map
-
-Use `-em_lig` to reduce overfitting risk, and specify the resolution:
+**Step 1. Download the structure factor file from RCSB:**
 
 ```bash
-qfit_ligand EMD-17513.map qfit_cryoem_example/8P70.pdb \
-  -r 2.0 A,201 \
-  -sm 'O=C1CCCN1NC2=NC=NC=C2C3=C(F)C=CC=N3' -em_lig
+cd example/qfit_ligand_example
+wget https://files.rcsb.org/download/7L0K-sf.cif
 ```
 
-The cryo-EM map can be downloaded from [EMDB (EMD-17513)](https://www.ebi.ac.uk/emdb/EMD-17513). To refine the output:
+**Step 2. Generate a composite omit map.** The composite omit map is the recommended
+input for X-ray ligand modeling because it reduces model bias. Run without
+bulk-solvent correction:
 
 ```bash
-qfit_final_refine_cryoem_ligand.sh EMD-17513.map 2.0
+phenix.composite_omit_map 7L0K-sf.cif 7L0K.pdb \
+    omit-type=refine exclude_bulk_solvent=True
 ```
+
+This produces `7L0K_composite_omit_map.mtz` (filename may vary by Phenix version).
+
+**Step 3. Run `qfit_ligand`:**
+
+```bash
+qfit_ligand 7L0K_composite_omit_map.mtz 7L0K.pdb \
+    -l 2FOFCWT,PH2FOFCWT A,1001 \
+    -sm 'Cc1c(c[nH]c1C(=O)N[C@H](C)c2cc([nH]n2)C(=O)N)Cc3ccc(nc3)C(F)(F)F' \
+    -nc 7000
+```
+
+The main output is `multiconformer_ligand_bound_with_protein.pdb`.
+
+**Step 4. Refine the result:**
+
+```bash
+qfit_final_refine_ligand.sh 7L0K-sf.cif
+```
+
+## 2. X-ray example — 2VWX (paper Fig. 7B)
+
+PDB 2VWX is the second X-ray case study, where QUBO-based selection retained an
+expanded ligand ensemble that mapped to both deposited alternate conformers.
+
+```bash
+cd example/qfit_ligand_example
+wget https://files.rcsb.org/download/2VWX-sf.cif
+
+phenix.composite_omit_map 2VWX-sf.cif 2VWX.pdb \
+    omit-type=refine exclude_bulk_solvent=True
+
+qfit_ligand 2VWX_composite_omit_map.mtz 2VWX.pdb \
+    -l 2FOFCWT,PH2FOFCWT A,1889 \
+    -sm 'c1cc(cc(c1)S(=O)(=O)N)Nc2nccc(n2)Nc3c(ccc4c3OCO4)Cl' \
+    -nc 7000
+
+qfit_final_refine_ligand.sh 2VWX-sf.cif
+```
+
+## 3. Cryo-EM example — 8P78 (paper Fig. 8)
+
+PDB 8P78 is the cryo-EM case study, in which the inhibitor dinaciclib (ligand code 1QK)
+is bound to the CDK-activating kinase (CAK). The reported resolution is 1.9 Å.
+
+**Step 1. Download the cryo-EM map (EMD-17521) from EMDB:**
+
+```bash
+cd example/qfit_cryoem_example
+wget https://files.wwpdb.org/pub/emdb/structures/EMD-17521/map/emd_17521.map.gz
+gunzip emd_17521.map.gz
+```
+
+**Step 2. Run `qfit_ligand` with the `-em_lig` flag and an explicit resolution.**
+The `-em_lig` flag adjusts the workflow for cryo-EM maps to reduce overfitting risk:
+
+```bash
+qfit_ligand emd_17521.map 8P78.pdb \
+    -r 1.9 J,401 \
+    -sm 'CCc1cnn2c1nc(cc2NCc3ccc[n+](c3)O)N4CCCC[C@H]4CCO' \
+    -em_lig
+```
+
+**Step 3. Refine the result for cryo-EM:**
+
+```bash
+qfit_final_refine_cryoem_ligand.sh emd_17521.map 1.9
+```
+
+## Common options
+
+A few `qfit_ligand` flags appear in multiple examples above:
+
+- `-l 2FOFCWT,PH2FOFCWT` — map column labels for X-ray MTZ files (composite omit map).
+- `-r <resolution>` — explicit resolution in Å. Required for cryo-EM maps; optional
+  for X-ray (read from the MTZ header by default).
+- `-sm '<SMILES>'` — ligand SMILES with explicit stereochemistry where deposited.
+- `-nc <N>` — number of sampled ligand conformers (default 5,000 for ligands with
+  fewer than 25 heavy atoms, 7,000 otherwise).
+- `-em_lig` — enables cryo-EM ligand mode.
+- `-p` — enables parallel execution.
+
+For the full option list, run `qfit_ligand --help`.
+
+## Output
+
+For all three examples, the primary output is `multiconformer_ligand_bound_with_protein.pdb`,
+which contains the selected ligand conformers with refined occupancies. The final
+refinement step produces the corresponding reciprocal-space (X-ray) or real-space
+(cryo-EM) refined coordinate and map files used in the paper benchmark.
