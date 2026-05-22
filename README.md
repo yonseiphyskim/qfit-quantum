@@ -96,14 +96,16 @@ Then run qfit_ligand:
 qfit_ligand [COMPOSITE_OMIT_MAP_FILE] [PDB_FILE] -l [LABELS] [SELECTION] -sm [SMILES]
 ```
 
-Example (PDB: 4MS6):
+Example (PDB: 7L0K):
 
 ```bash
-qfit_ligand example/qfit_ligand_example/4ms6_composit_map.mtz \
-  example/qfit_ligand_example/4ms6.pdb \
-  -l 2FOFCWT,PH2FOFCWT A,702 \
-  -sm 'C1C[C@H](NC1)C(=O)CCC(=O)N2CCC[C@H]2C(=O)O' -nc 10000
+qfit_ligand 7L0K_composite_omit_map.mtz \
+  example/qfit_ligand_example/7L0K.pdb \
+  -l 2FOFCWT,PH2FOFCWT A,1001 \
+  -sm 'Cc1c(c[nH]c1C(=O)N[C@H](C)c2cc([nH]n2)C(=O)N)Cc3ccc(nc3)C(F)(F)F' -nc 7000
 ```
+
+The structure-factor file for 7L0K can be downloaded from RCSB; see [`example/README.md`](example/README.md) for the full step-by-step instructions, including how to generate the composite omit map.
 
 ### Ligand modeling (cryo-EM)
 
@@ -113,21 +115,21 @@ For cryo-EM maps, use the `-em_lig` flag to reduce overfitting risk. Resolution 
 qfit_ligand [MAP_FILE] [PDB_FILE] -r [RESOLUTION] [SELECTION] -sm [SMILES] -em_lig
 ```
 
-Example (PDB: 8P70, map: EMD-17513):
+Example (PDB: 8P78, map: EMD-17521):
 
 ```bash
-qfit_ligand EMD-17513.map \
-  example/qfit_cryoem_example/8P70.pdb \
-  -r 2.0 A,201 \
-  -sm 'O=C1CCCN1NC2=NC=NC=C2C3=C(F)C=CC=N3' -em_lig
+qfit_ligand emd_17521.map \
+  example/qfit_cryoem_example/8P78.pdb \
+  -r 1.9 J,401 \
+  -sm 'CCc1cnn2c1nc(cc2NCc3ccc[n+](c3)O)N4CCCC[C@H]4CCO' -em_lig
 ```
 
-The cryo-EM map can be downloaded from [EMDB (EMD-17513)](https://www.ebi.ac.uk/emdb/EMD-17513).
+The cryo-EM map can be downloaded from [EMDB (EMD-17521)](https://www.ebi.ac.uk/emdb/EMD-17521).
 
 After running, perform a final refinement:
 
 ```bash
-qfit_final_refine_cryoem_ligand.sh EMD-17513.map 2.0
+qfit_final_refine_cryoem_ligand.sh emd_17521.map 1.9
 ```
 
 More options and examples are in the [`example/`](example/) directory.
