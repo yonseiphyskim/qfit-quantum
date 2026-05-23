@@ -82,6 +82,8 @@ If you prefer to manage dependencies manually, qFit-Quantum requires:
 
 ### Troubleshooting
 
+#### Installation
+
 If installation fails with a NumPy or `cvxpy` import error, this is usually due to a stale NumPy ABI from a previous install (for example, after upgrading from NumPy 1.x to 2.x). Clear the build cache and reinstall:
 
 ```bash
@@ -94,6 +96,31 @@ If `mamba` is not available on your system, replace it with `conda` in the insta
 ```bash
 conda env create -f environment.yml
 conda activate qfit-quantum
+```
+
+#### Refinement and Phenix
+
+`phenix.composite_omit_map` may fail with `Multiple equally suitable arrays of R-free flags found` when the structure factor file contains duplicate R-free flag columns (e.g. `R-free-flags` and `R-free-flags-1`). Specify which column to use explicitly:
+
+```bash
+phenix.composite_omit_map model.pdb data.mtz \
+    omit_type=refine \
+    xray_data.r_free_flags.label="R-free-flags"
+```
+
+For larger structures (e.g. homodimers, multi-chain asymmetric units), `phenix.composite_omit_map` will create many intermediate `tmp_omit_*` directories — 50–80 is normal for a 700-residue asymmetric unit. The job is not stuck; let it finish.
+
+The post-processing refinement scripts (`scripts/post/qfit_final_refine_ligand.sh`, `qfit_final_refine_cryoem_ligand.sh`) require both Phenix and the qFit conda environment to be active at the same time, and they expect specific input filenames in the current working directory:
+
+```bash
+source /path/to/phenix/phenix_env.sh        # provides $PHENIX and phenix.* commands
+conda activate qfit-quantum                 # provides `remove_duplicates`
+cd /path/to/your/working/directory          # must contain:
+                                            #   multiconformer_ligand_bound_with_protein.pdb
+                                            #   multiconformer_ligand_only.pdb
+qfit_final_refine_ligand.sh <data>.mtz      # X-ray
+# or
+qfit_final_refine_cryoem_ligand.sh <map>.map <resolution>   # cryo-EM
 ```
 
 ## Usage
