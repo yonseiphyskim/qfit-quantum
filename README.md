@@ -80,6 +80,22 @@ If you prefer to manage dependencies manually, qFit-Quantum requires:
 - [cvxpy](https://www.cvxpy.org)
 - [dimod](https://docs.ocean.dwavesys.com/en/stable/docs_dimod/), [dwave-system](https://docs.ocean.dwavesys.com/en/stable/docs_system/sdk_index.html)
 
+### Troubleshooting
+
+If installation fails with a NumPy or `cvxpy` import error, this is usually due to a stale NumPy ABI from a previous install (for example, after upgrading from NumPy 1.x to 2.x). Clear the build cache and reinstall:
+
+```bash
+rm -rf build/ src/qfit/_extensions/*.so
+pip install --force-reinstall --no-deps --no-cache-dir .
+```
+
+If `mamba` is not available on your system, replace it with `conda` in the install command above:
+
+```bash
+conda env create -f environment.yml
+conda activate qfit-quantum
+```
+
 ## Usage
 
 ### Ligand modeling (X-ray)
