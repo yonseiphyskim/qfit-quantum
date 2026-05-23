@@ -25,7 +25,7 @@ def main():
         "setuptools_scm",
     ]
     install_requires = [
-        "numpy>=1.20,<2",
+        "numpy>=1.20,<3",
         "scipy>=1.0",
         "cvxpy",
         "pyscipopt>=5.1.1",
