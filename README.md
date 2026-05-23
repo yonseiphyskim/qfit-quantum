@@ -130,21 +130,20 @@ qfit_final_refine_cryoem_ligand.sh <map>.map <resolution>   # cryo-EM
 To model alternate ligand conformations, first generate a composite omit map excluding bulk solvent:
 
 ```bash
-phenix.composite_omit_map input.mtz model.pdb omit-type=refine exclude_bulk_solvent=True
+phenix.composite_omit_map model.pdb input.mtz omit_type=refine
 ```
 
 Then run qfit_ligand:
 
 ```bash
-qfit_ligand [COMPOSITE_OMIT_MAP_FILE] [PDB_FILE] -l [LABELS] [SELECTION] -sm [SMILES]
+qfit_ligand [COMPOSITE_OMIT_MAP_FILE] [PDB_FILE] [SELECTION] -sm [SMILES]
 ```
 
 Example (PDB: 7L0K):
 
 ```bash
 qfit_ligand 7L0K_composite_omit_map.mtz \
-  example/qfit_ligand_example/7L0K.pdb \
-  -l 2FOFCWT,PH2FOFCWT A,1001 \
+  example/qfit_ligand_example/7L0K.pdb A,1001 \
   -sm 'Cc1c(c[nH]c1C(=O)N[C@H](C)c2cc([nH]n2)C(=O)N)Cc3ccc(nc3)C(F)(F)F' -nc 7000
 ```
 
@@ -155,16 +154,15 @@ The structure-factor file for 7L0K can be downloaded from RCSB; see [`example/RE
 For cryo-EM maps, use the `-em_lig` flag to reduce overfitting risk. Resolution must also be provided:
 
 ```bash
-qfit_ligand [MAP_FILE] [PDB_FILE] -r [RESOLUTION] [SELECTION] -sm [SMILES] -em_lig
+qfit_ligand [MAP_FILE] [PDB_FILE] [SELECTION] -sm [SMILES] -r [RESOLUTION] -em_lig
 ```
 
 Example (PDB: 8P78, map: EMD-17521):
 
 ```bash
 qfit_ligand emd_17521.map \
-  example/qfit_cryoem_example/8P78.pdb \
-  -r 1.9 J,401 \
-  -sm 'CCc1cnn2c1nc(cc2NCc3ccc[n+](c3)O)N4CCCC[C@H]4CCO' -em_lig
+  example/qfit_cryoem_example/8P78.pdb J,401 \
+  -sm 'CCc1cnn2c1nc(cc2NCc3ccc[n+](c3)O)N4CCCC[C@H]4CCO' -r 1.9 -em_lig
 ```
 
 The cryo-EM map can be downloaded from [EMDB (EMD-17521)](https://www.ebi.ac.uk/emdb/EMD-17521).
