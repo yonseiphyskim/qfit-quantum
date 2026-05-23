@@ -37,7 +37,8 @@ agreement with the deposited alternate ligand state.
 
 ```bash
 cd example/qfit_ligand_example
-wget https://files.rcsb.org/download/7L0K-sf.cif
+curl -O https://files.rcsb.org/download/7L0K-sf.cif
+phenix.cif_as_mtz 7L0K-sf.cif --extend_flags
 ```
 
 **Step 2. Generate a composite omit map.** The composite omit map is the recommended
@@ -45,17 +46,16 @@ input for X-ray ligand modeling because it reduces model bias. Run without
 bulk-solvent correction:
 
 ```bash
-phenix.composite_omit_map 7L0K-sf.cif 7L0K.pdb \
-    omit-type=refine exclude_bulk_solvent=True
+phenix.composite_omit_map 7L0K.pdb 7L0K-sf.mtz omit_type=refine
+mv composite_omit_map.mtz 7L0K_composite_omit_map.mtz
 ```
 
-This produces `7L0K_composite_omit_map.mtz` (filename may vary by Phenix version).
+> **Note.** A pre-computed `7L0K_composite_omit_map.mtz` is already provided in this directory, so you can skip the omit-map step if you only want to run `qfit_ligand`.
 
 **Step 3. Run `qfit_ligand`:**
 
 ```bash
-qfit_ligand 7L0K_composite_omit_map.mtz 7L0K.pdb \
-    -l 2FOFCWT,PH2FOFCWT A,1001 \
+qfit_ligand 7L0K_composite_omit_map.mtz 7L0K.pdb A,1001 \
     -sm 'Cc1c(c[nH]c1C(=O)N[C@H](C)c2cc([nH]n2)C(=O)N)Cc3ccc(nc3)C(F)(F)F' \
     -nc 7000
 ```
@@ -65,7 +65,7 @@ The main output is `multiconformer_ligand_bound_with_protein.pdb`.
 **Step 4. Refine the result:**
 
 ```bash
-qfit_final_refine_ligand.sh 7L0K-sf.cif
+qfit_final_refine_ligand.sh 7L0K-sf.mtz
 ```
 
 ## 2. X-ray example — 2VWX (paper Fig. 7B)
@@ -75,17 +75,17 @@ expanded ligand ensemble that mapped to both deposited alternate conformers.
 
 ```bash
 cd example/qfit_ligand_example
-wget https://files.rcsb.org/download/2VWX-sf.cif
+curl -O https://files.rcsb.org/download/2VWX-sf.cif
+phenix.cif_as_mtz 2VWX-sf.cif --extend_flags
 
-phenix.composite_omit_map 2VWX-sf.cif 2VWX.pdb \
-    omit-type=refine exclude_bulk_solvent=True
+phenix.composite_omit_map 2VWX.pdb 2VWX-sf.mtz omit_type=refine
+mv composite_omit_map.mtz 2VWX_composite_omit_map.mtz
 
-qfit_ligand 2VWX_composite_omit_map.mtz 2VWX.pdb \
-    -l 2FOFCWT,PH2FOFCWT A,1889 \
+qfit_ligand 2VWX_composite_omit_map.mtz 2VWX.pdb A,1889 \
     -sm 'c1cc(cc(c1)S(=O)(=O)N)Nc2nccc(n2)Nc3c(ccc4c3OCO4)Cl' \
     -nc 7000
 
-qfit_final_refine_ligand.sh 2VWX-sf.cif
+qfit_final_refine_ligand.sh 2VWX-sf.mtz
 ```
 
 ## 3. Cryo-EM example — 8P78 (paper Fig. 8)
@@ -97,7 +97,7 @@ is bound to the CDK-activating kinase (CAK). The reported resolution is 1.9 Å.
 
 ```bash
 cd example/qfit_cryoem_example
-wget https://files.wwpdb.org/pub/emdb/structures/EMD-17521/map/emd_17521.map.gz
+curl -O https://files.wwpdb.org/pub/emdb/structures/EMD-17521/map/emd_17521.map.gz
 gunzip emd_17521.map.gz
 ```
 

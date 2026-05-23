@@ -17,3 +17,6 @@ qfit.log
 *.so
 *.pyd
 *.dylib
+
+# macOS Finder metadata
+.DS_Store
