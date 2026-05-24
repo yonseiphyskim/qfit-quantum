@@ -12,7 +12,7 @@ The original qFit-3.0 solves the conformer-selection problem with a two-stage **
 
 qFit-Quantum replaces only the final discrete-selection stage with a **QP → QUBO** pipeline:
 
-1. **QUBO formulation.** Continuous occupancy weights are discretized via unary encoding (`w_i = Δ · Σ_k y_ik` with `K = 10` and `Δ = 0.1`). The MIQP inequality constraints (sum-to-one, upper/lower occupancy bounds, cardinality) are converted to equality constraints with non-negative slack variables and incorporated into the objective as quadratic penalty terms (λ₀–λ₃ = 100). The resulting QUBO matrix is symmetrized via `Q ← (Q + Qᵀ)/2`.
+1. **QUBO formulation.** Continuous occupancy weights are discretized via unary encoding (`w_i = Δ · Σ_k y_ik` with `K = 10` and `Δ = 0.1`). The MIQP inequality constraints (sum-to-one, upper/lower occupancy bounds, cardinality) are converted to equality constraints with non-negative slack variables and incorporated into the objective as quadratic penalty terms (λ₁–λ₄ = 100). The resulting QUBO matrix is symmetrized via `Q ← (Q + Qᵀ)/2`.
 
 2. **Hybrid quantum–classical optimization.** The QP stage is solved classically with [CVXPY](https://www.cvxpy.org); only the final discrete selection is delegated to D-Wave's [LeapHybridSampler](https://docs.dwavesys.com/docs/latest/c_solver_parameters.html), which combines classical decomposition with quantum-annealing subroutines.
 
