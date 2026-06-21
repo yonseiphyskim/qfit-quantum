@@ -13,6 +13,29 @@ multiconformer_*.pdb
 ligand.pdb
 qfit.log
 
+# Benchmark/local generated artifacts
+*.ods
+*.mtz
+*.ccp4
+*.map
+*.map.gz
+*.pkl
+*.pickle
+*.eff
+*.geo
+*.def
+*_refine_*
+*_rscc.csv
+*_edia.csv
+RSCC_all_results.csv
+EDIA_all_results.csv
+final_rwork_rfree_from_phenix.csv
+qfit_output*/
+qfit*_rerun*/
+ligands*/
+cryo-em*/
+[Pp][Dd][Bb] [Ll][Ii][Ss][Tt]*
+
 # Compiled C extensions (built by `pip install -e .`)
 *.so
 *.pyd

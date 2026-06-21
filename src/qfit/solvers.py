@@ -238,7 +238,13 @@ class CVXPYSolver(QPSolver, QUBOSolver):
         for i in range(N):
             S_y[i, i*K:(i+1)*K] = 1.0
         c = np.ones(N)
-        d = np.ones(K)
+
+        # Cardinality slack is an integer slack for sum_i z_i <= cardinality.
+        # It represents s_4 = sum_l k_l in {0, 1, ..., cardinality}.
+        # When cardinality is None or non-positive, fall back to N so the
+        # construction remains well-defined in threshold-selection runs.
+        card_slack_width = int(cardinality) if cardinality is not None and cardinality > 0 else N
+        d = np.ones(card_slack_width)
 
         # ------------------------------------------------------------
         # Core data term (least squares fit)
@@ -275,16 +281,14 @@ class CVXPYSolver(QPSolver, QUBOSolver):
         ])
         
         # ------------------------------------------------------------
-        # Sum-to-cardinality constraint  (Σ z + s_4 = K_max)
+        # Sum-to-cardinality constraint  (Σ z + s_4 = cardinality)
         #
-        # Paper Eq. 13:  Σ_i z_i + s_4 = K_max,  s_4 ≥ 0
-        # Penalty form:  λ_3 (Σ z_i + s_4 - K_max)^2
-        #
-        # The slack s_4 is unary-encoded over K binary bits k_j ∈ {0,1}:
-        #     s_4 = Σ_j k_j   (integer slack, range [0, K])
-        # This gives a clean symmetric quadratic form and supports
-        # K_max up to K (=10) without representation loss.
+        # The cardinality slack s_4 is an integer slack, not an occupancy-grid
+        # slack. It is unary encoded with `cardinality` bits when cardinality is
+        # positive, and with N bits in threshold-selection runs.
         # ------------------------------------------------------------
+        if cardinality is None or cardinality <= 0:
+            cardinality = N
         Q_sum2 = lam3 * np.block([
              [np.outer(c, c), np.outer(c, d)],
              [np.outer(d, c), np.outer(d, d)]
@@ -298,8 +302,8 @@ class CVXPYSolver(QPSolver, QUBOSolver):
         n_u = K
         n_v = N*K
         n_y = N*K
-        n_z = N                    
-        n_k = K
+        n_z = N
+        n_k = card_slack_width
         n_tot = n_x + n_u + n_v + n_y + n_z + n_k
 
         Q_total = np.zeros((n_tot, n_tot))

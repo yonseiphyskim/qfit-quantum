@@ -22,6 +22,8 @@ Across an 83-entry paired X-ray ligand benchmark, QUBO-based selection improved 
 
 Key code changes are localized to `src/qfit/solvers.py` (QUBO coefficient assembly, D-Wave integration) and `src/qfit/qfit.py` (solver dispatch and BIC loop). CLI options use `--qubo-solver` in place of `--miqp-solver`.
 
+Implementation details for map scaling, QUBO coefficient construction, penalty weights, unary encoding, and slack bit-widths are documented in [docs/qubo_formulation.md](docs/qubo_formulation.md).
+
 > **Scope.** This repository is intentionally limited to **ligand** multiconformer modeling (X-ray and cryo-EM). Full-protein modeling with `qfit_protein` is outside the scope of this repository: it invokes the QUBO solver per residue and consumes excessive solver time on the hybrid backend, and is not part of the accompanying paper. For protein-level multiconformer modeling, see the original [qFit-3.0 repository](https://github.com/ExcitedStates/qfit-3.0).
 
 ## Citation
@@ -42,6 +44,8 @@ Please also cite the original qFit papers:
 Because this software relies on CVXPY, please also cite:
 - [Agrawal et al. A Rewriting System for Convex Optimization Problems. J. Control and Decision (2018)](https://arxiv.org/abs/1709.04494)
 - [Diamond & Boyd. CVXPY: A Python-Embedded Modeling Language for Convex Optimization. JMLR (2016)](https://www.jmlr.org/papers/volume17/15-408/15-408.pdf)
+
+Because this software also relies on D-Wave Ocean tools, please cite the relevant D-Wave/Ocean documentation when appropriate.
 
 ## Installation
 
