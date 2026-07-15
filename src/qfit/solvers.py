@@ -571,7 +571,10 @@ class CVXPYSolver(QPSolver, QUBOSolver, MIQPSolver):
         if cardinality:
             constraints += [w - z <= 0, np.ones(m).T @ z <= cardinality]
         prob = cp.Problem(objective, constraints)
-        prob.solve(solver="SCIP")
+        # Prefer SCIP (same as qfit-3.0); fall back to GLPK_MI if unavailable
+        miqp_solver = "SCIP" if "SCIP" in cp.installed_solvers() else "GLPK_MI"
+        prob.solve(solver=miqp_solver)
+        logger.info("MIQP solved with %s (status: %s)", miqp_solver, prob.status)
         self.objective_value = prob.value
         self._objective_value = 2 * prob.value + self.target.T @ self.target
         self._weights = w.value
