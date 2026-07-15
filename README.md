@@ -20,7 +20,7 @@ qFit-Quantum replaces only the final discrete-selection stage with a **QP → QU
 
 Across an 83-entry paired X-ray ligand benchmark, QUBO-based selection improved the balance between ligand RSCC and torsion strain in the majority of entries, with weaker dependence of solver runtime on the number of logical binary variables. See the accompanying paper for full results.
 
-Key code changes are localized to `src/qfit/solvers.py` (QUBO coefficient assembly, D-Wave integration) and `src/qfit/qfit.py` (solver dispatch and BIC loop). CLI options use `--qubo-solver` in place of `--miqp-solver`.
+Key code changes are localized to `src/qfit/solvers.py` (QUBO coefficient assembly, D-Wave integration, MIQP port from qfit-3.0) and `src/qfit/qfit.py` (solver dispatch and BIC loop). A `--mode` flag selects between the two backends (see [Usage](#usage)).
 
 Implementation details for map scaling, QUBO coefficient construction, penalty weights, unary encoding, and slack bit-widths are documented in [docs/qubo_formulation.md](docs/qubo_formulation.md).
 
@@ -129,6 +129,35 @@ qfit_final_refine_cryoem_ligand.sh <map>.map <resolution>   # cryo-EM
 
 ## Usage
 
+### Solver mode selection
+
+qFit-Quantum exposes a single `--mode` flag to choose the conformer-selection backend:
+
+| `--mode` | Final selection step | Backend | Description |
+|---|---|---|---|
+| `classical` **(default)** | MIQP | CVXPY + SCIP | Original qfit-3.0 behaviour (integer programming) |
+| `quantum` | QUBO | D-Wave LeapHybridSampler | qfit-quantum QUBO annealing |
+
+Both modes share all preceding steps (conformer generation, continuous QP scoring, spatial refinement). Only the final discrete occupancy selection differs.
+
+```bash
+# Classical mode — identical to qfit-3.0 MIQP (default)
+qfit_ligand map.mtz structure.pdb A,1001 -sm 'SMILES' --mode classical
+
+# Quantum mode — QUBO via D-Wave LeapHybridSampler
+qfit_ligand map.mtz structure.pdb A,1001 -sm 'SMILES' --mode quantum
+
+# Omitting --mode defaults to classical
+qfit_ligand map.mtz structure.pdb A,1001 -sm 'SMILES'
+```
+
+Advanced users can override the underlying solver directly:
+
+```bash
+--qp-solver CVXPYSolver      # continuous QP backend (Step 3)
+--qubo-solver CVXPYSolver    # QUBO backend for --mode quantum
+```
+
 ### Ligand modeling (X-ray)
 
 To model alternate ligand conformations, first generate a composite omit map excluding bulk solvent:
@@ -140,15 +169,25 @@ phenix.composite_omit_map model.pdb input.mtz omit_type=refine
 Then run qfit_ligand:
 
 ```bash
-qfit_ligand [COMPOSITE_OMIT_MAP_FILE] [PDB_FILE] [SELECTION] -sm [SMILES]
+qfit_ligand [COMPOSITE_OMIT_MAP_FILE] [PDB_FILE] [SELECTION] -sm [SMILES] --mode [classical|quantum]
 ```
 
-Example (PDB: 7L0K):
+Example (PDB: 7L0K, classical mode):
 
 ```bash
 qfit_ligand 7L0K_composite_omit_map.mtz \
   example/qfit_ligand_example/7L0K.pdb A,1001 \
-  -sm 'Cc1c(c[nH]c1C(=O)N[C@H](C)c2cc([nH]n2)C(=O)N)Cc3ccc(nc3)C(F)(F)F' -nc 7000
+  -sm 'Cc1c(c[nH]c1C(=O)N[C@H](C)c2cc([nH]n2)C(=O)N)Cc3ccc(nc3)C(F)(F)F' \
+  -nc 7000 --mode classical
+```
+
+Example (PDB: 7L0K, quantum mode):
+
+```bash
+qfit_ligand 7L0K_composite_omit_map.mtz \
+  example/qfit_ligand_example/7L0K.pdb A,1001 \
+  -sm 'Cc1c(c[nH]c1C(=O)N[C@H](C)c2cc([nH]n2)C(=O)N)Cc3ccc(nc3)C(F)(F)F' \
+  -nc 7000 --mode quantum
 ```
 
 The structure-factor file for 7L0K can be downloaded from RCSB; see [`example/README.md`](example/README.md) for the full step-by-step instructions, including how to generate the composite omit map.
