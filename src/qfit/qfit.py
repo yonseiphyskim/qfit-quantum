@@ -15,7 +15,7 @@ import concurrent.futures
 from .backbone import NullSpaceOptimizer
 from .relabel import RelabellerOptions, Relabeller
 from .samplers import ChiRotator, CBAngleRotator, BisectingAngleRotator
-from .solvers import SolverError, get_qp_solver_class, get_qubo_solver_class
+from .solvers import SolverError, get_qp_solver_class, get_qubo_solver_class, get_miqp_solver_class
 from .structure import Structure, Segment, calc_rmsd
 from .structure.clash import ClashDetector
 from .structure.math import adp_ellipsoid_axes
@@ -91,9 +91,10 @@ class QFitOptions:
         # Solver mode: 'classical' (MIQP, qfit-3.0) or 'quantum' (QUBO, qfit-quantum)
         self.mode = "classical"
 
-        # QUBO options
+        # Solver options
         self.qp_solver = None
         self.qubo_solver = None
+        self.miqp_solver = "CVXPYSolver"  # default MIQP backend
         self.cardinality = 5
         self._ligand_cardinality = 3
         self.threshold = 0.20
@@ -357,6 +358,49 @@ class _BaseQFit(ABC):
         self._occupancies = solver.weights  # pylint: disable=no-member
 
         # Return solver's objective value (|ρ_obs - Σ(ω ρ_calc)|)
+        return solver.objective_value
+
+    def _solve_miqp(self, cardinality, threshold, loop_range=None, do_BIC_selection=None):
+        """Mixed-Integer QP solver — original qfit-3.0 behaviour.
+
+        Uses CVXPY + SCIP with binary variables z_i to enforce discrete
+        conformer selection. Mirrors the BIC-selection loop of _solve_qubo()
+        so that --mode classical is a drop-in replacement.
+        """
+        if loop_range is None:
+            loop_range = [1.0, 0.5, 0.33, 0.25, 0.2]
+        if do_BIC_selection is None:
+            do_BIC_selection = self.options.bic_threshold
+
+        logger.info("Solving MIQP for %d target values with %d models",
+                    len(self._target), len(self._models))
+        miqp_solver_class = get_miqp_solver_class(self.options.miqp_solver)
+        assert len(self._models) > 0
+        solver = miqp_solver_class(self._target, self._models)
+
+        if do_BIC_selection:
+            miqp_solutions = []
+            for thresh in loop_range:
+                solver = miqp_solver_class(self._target, self._models)
+                solver.solve_miqp(cardinality=cardinality, threshold=thresh)
+                rss = solver.objective_value * self._voxel_volume if solver.objective_value else 0
+                n = len(self._target)
+                natoms = self._coor_set[0].shape[0] if self._coor_set else 1
+                nconfs = int(np.sum(solver.weights >= MIN_OCCUPANCY)) if solver.weights is not None else 0
+                k = 3 * natoms * nconfs * 0.8
+                if self.options.ligand_bic:
+                    k = nconfs * natoms
+                BIC = n * np.log(max(rss, 1e-12) / n) + k * np.log(n)
+                miqp_solutions.append((BIC, thresh, solver.objective_value, solver.weights))
+            best = min(miqp_solutions, key=lambda x: x[0])
+            _, _, obj_val, weights = best
+            # reconstruct solver result
+            solver = miqp_solver_class(self._target, self._models)
+            solver.solve_miqp(cardinality=cardinality, threshold=best[1])
+        else:
+            solver.solve_miqp(cardinality=cardinality, threshold=threshold)
+
+        self._occupancies = solver.weights  # pylint: disable=no-member
         return solver.objective_value
 
     def _solve_qubo(
@@ -1742,30 +1786,37 @@ class QFitLigand(_BaseQFit):
         # Only conformeres that pass QP scoring will be rotated and translated for additional sampling
         self.rot_trans()
 
-        # QUBO score conformer occupancy
-        # classical mode: qubo_solver=CVXPYSolver → MIQP (integer programming)
-        # quantum mode:   qubo_solver=LeapHybrid/SA → quantum/SA annealing
-        logger.info(
-            "[mode=%s] Final occupancy selection via %s.",
-            getattr(self.options, "mode", "classical"),
-            self.options.qubo_solver,
-        )
+        # Final occupancy selection
         # Make sure b-factor array is the same length as coordinate array
         if len(self._bs) != len(self._coor_set):
             self._bs = np.tile(self._bs[0], (len(self._coor_set), 1))
         self._convert()
-        if self.options.ligand_bic:
-            self._solve_qubo(
+
+        mode = getattr(self.options, "mode", "classical")
+        if mode == "classical":
+            # ── qfit-3.0 original: MIQP via CVXPY + SCIP ───────────────────
+            logger.info("[mode=classical] Final occupancy selection via MIQP (CVXPYSolver + SCIP).")
+            self._solve_miqp(
                 threshold=self.options.threshold,
                 cardinality=self.options._ligand_cardinality,  # pylint: disable=protected-access
-                do_BIC_selection=True,
+                do_BIC_selection=self.options.ligand_bic,
             )
-        if not self.options.ligand_bic:
-            self._solve_qubo(
-                threshold=self.options.threshold,
-                cardinality=self.options._ligand_cardinality,  # pylint: disable=protected-access
-                do_BIC_selection=False
-            )
+        else:
+            # ── qfit-quantum: QUBO sampler (D-Wave / SA) ────────────────────
+            logger.info("[mode=quantum] Final occupancy selection via QUBO sampler (%s).", self.options.qubo_solver)
+            if self.options.ligand_bic:
+                self._solve_qubo(
+                    threshold=self.options.threshold,
+                    cardinality=self.options._ligand_cardinality,  # pylint: disable=protected-access
+                    do_BIC_selection=True,
+                )
+            else:
+                self._solve_qubo(
+                    threshold=self.options.threshold,
+                    cardinality=self.options._ligand_cardinality,  # pylint: disable=protected-access
+                    do_BIC_selection=False,
+                )
+
         self._update_conformers()
 
         # Ensure there are no duplicate conformers in self._coor_set

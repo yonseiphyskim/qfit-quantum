@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import inspect
 import logging
+import os
 import sys
 from abc import ABC, abstractmethod
 from types import ModuleType
@@ -25,8 +26,10 @@ SolverError: tuple[type[Exception], ...] = RuntimeError
 __all__ = [
     "available_qp_solvers",
     "available_qubo_solvers",
+    "available_miqp_solvers",
     "get_qp_solver_class",
     "get_qubo_solver_class",
+    "get_miqp_solver_class",
 ]
 ###############################
 # Define solver "interfaces" / Abstractions
@@ -134,10 +137,29 @@ class QUBOSolver(GenericSolver):
         cardinality: Optional[int] = None,
         exact: bool = False,
     ) -> None: ...
+
+
+class MIQPSolver(GenericSolver):
+    """Finds conformer occupancies via Mixed-Integer Quadratic Programming.
+
+    This is the original qfit-3.0 solver. Binary variables z_i ∈ {0,1}
+    enforce discrete conformer selection with threshold/cardinality constraints:
+        z_i * t_min ≤ ω_i ≤ z_i
+    solved exactly with CVXPY + SCIP.
+    """
+
+    @abstractmethod
+    def solve_miqp(
+        self,
+        threshold: Optional[float] = None,
+        cardinality: Optional[int] = None,
+    ) -> None: ...
+
+
 ###############################
 # Define solver implementations
 ###############################
-class CVXPYSolver(QPSolver, QUBOSolver):
+class CVXPYSolver(QPSolver, QUBOSolver, MIQPSolver):
     driver_pkg_name = "cvxpy"
     driver = lazy_load_module_if_available(driver_pkg_name)
 
@@ -386,8 +408,13 @@ class CVXPYSolver(QPSolver, QUBOSolver):
         # Assemble QUBO with penalty terms
         K = 10
         Delta = 0.1
-        lam0, lam1, lam2, lam3 = 100, 100, 100, 100
+        lambda_default = float(os.environ.get("QFIT_QUBO_LAMBDA", "100"))
+        lam0 = float(os.environ.get("QFIT_QUBO_LAMBDA0", lambda_default))
+        lam1 = float(os.environ.get("QFIT_QUBO_LAMBDA1", lambda_default))
+        lam2 = float(os.environ.get("QFIT_QUBO_LAMBDA2", lambda_default))
+        lam3 = float(os.environ.get("QFIT_QUBO_LAMBDA3", lambda_default))
         tmin = threshold if threshold else 0.2
+        logger.info("Using QUBO penalty weights: lam0=%s lam1=%s lam2=%s lam3=%s", lam0, lam1, lam2, lam3)
         Q, const = self.compute_qubo_coeffs(
             Delta=Delta,
             lam0=lam0, lam1=lam1, lam2=lam2, lam3=lam3,
@@ -408,7 +435,11 @@ class CVXPYSolver(QPSolver, QUBOSolver):
         # Step 3. D-Wave Hybrid Sampling
         # -----------------------------------------------
         sampler = LeapHybridSampler()
-        sampleset = sampler.sample(bqm, label="qfit-QUBO-hybrid")
+        time_limit_env = os.environ.get("QFIT_DWAVE_TIME_LIMIT")
+        sample_kwargs = {"label": "qfit-QUBO-hybrid"}
+        if time_limit_env:
+            sample_kwargs["time_limit"] = float(time_limit_env)
+        sampleset = sampler.sample(bqm, **sample_kwargs)
 
         best_sample = sampleset.first.sample
         objective_value = sampleset.first.energy * scale + const
@@ -445,8 +476,13 @@ class CVXPYSolver(QPSolver, QUBOSolver):
         # Assemble QUBO with penalty terms
         K = 10
         Delta = 0.1
-        lam0, lam1, lam2, lam3 = 100, 100, 100, 100
+        lambda_default = float(os.environ.get("QFIT_QUBO_LAMBDA", "100"))
+        lam0 = float(os.environ.get("QFIT_QUBO_LAMBDA0", lambda_default))
+        lam1 = float(os.environ.get("QFIT_QUBO_LAMBDA1", lambda_default))
+        lam2 = float(os.environ.get("QFIT_QUBO_LAMBDA2", lambda_default))
+        lam3 = float(os.environ.get("QFIT_QUBO_LAMBDA3", lambda_default))
         tmin = threshold if threshold else 0.2
+        logger.info("Using QUBO penalty weights: lam0=%s lam1=%s lam2=%s lam3=%s", lam0, lam1, lam2, lam3)
         Q, const = self.compute_qubo_coeffs(
             Delta=Delta,
             lam0=lam0, lam1=lam1, lam2=lam2, lam3=lam3,
@@ -467,7 +503,11 @@ class CVXPYSolver(QPSolver, QUBOSolver):
         # Step 3. D-Wave Hybrid Sampling
         # -----------------------------------------------
         sampler = LeapHybridSampler()
-        sampleset = sampler.sample(bqm, label="qfit-QUBO-hybrid")
+        time_limit_env = os.environ.get("QFIT_DWAVE_TIME_LIMIT")
+        sample_kwargs = {"label": "qfit-QUBO-hybrid"}
+        if time_limit_env:
+            sample_kwargs["time_limit"] = float(time_limit_env)
+        sampleset = sampler.sample(bqm, **sample_kwargs)
 
         best_sample = sampleset.first.sample
         objective_value = sampleset.first.energy * scale + const
@@ -505,6 +545,38 @@ class CVXPYSolver(QPSolver, QUBOSolver):
             
         self.construct_weights()
         
+    def solve_miqp(self, threshold=0, cardinality=0):
+        """Mixed-Integer QP solver (original qfit-3.0 behaviour).
+
+        Uses CVXPY + SCIP to solve with binary selection variables z_i ∈ {0,1}:
+            min  0.5 w.T P w + q.T w
+            s.t. Σ w_i ≤ 1
+                 w_i - z_i ≤ 0          (w_i = 0 if z_i = 0)
+                 w_i ≥ threshold * z_i  (threshold constraint)
+                 Σ z_i ≤ cardinality    (cardinality constraint)
+        """
+        if self.quad_obj is None or self.lin_obj is None:
+            self.compute_quadratic_coeffs()
+
+        m = len(self.valid_indices)
+        P = self.quad_obj
+        q = self.lin_obj
+
+        w = cp.Variable(m)
+        z = cp.Variable(m, boolean=True)
+        objective = cp.Minimize(0.5 * cp.quad_form(w, cp.psd_wrap(P)) + q.T @ w)
+        constraints = [np.ones(m).T @ w <= 1]
+        if threshold:
+            constraints += [w - z <= 0, w >= threshold * z]
+        if cardinality:
+            constraints += [w - z <= 0, np.ones(m).T @ z <= cardinality]
+        prob = cp.Problem(objective, constraints)
+        prob.solve(solver="SCIP")
+        self.objective_value = prob.value
+        self._objective_value = 2 * prob.value + self.target.T @ self.target
+        self._weights = w.value
+        self.construct_weights()
+
     def solve_qp(self, split_threshold=3000):
         if self.quad_obj is None or self.lin_obj is None:
             self.compute_quadratic_coeffs()
@@ -561,8 +633,19 @@ def _available_qubo_solvers() -> dict[str, type]:
                 if obj.driver is not None:
                     available_solvers[name] = obj
     return available_solvers
+def _available_miqp_solvers() -> dict[str, type]:
+    """List all available MIQP solver classes in this module."""
+    available_solvers = {}
+    for name, obj in sys.modules[__name__].__dict__.items():
+        if inspect.isclass(obj) and obj.__module__ == __name__:
+            if obj in MIQPSolver.__subclasses__():
+                if obj.driver is not None:
+                    available_solvers[name] = obj
+    return available_solvers
+
 available_qp_solvers = _available_qp_solvers()
 available_qubo_solvers = _available_qubo_solvers()
+available_miqp_solvers = _available_miqp_solvers()
 if not available_qp_solvers:
     msg = (
         "Could not find any QP solver engines.\n"
@@ -584,6 +667,11 @@ if not available_qubo_solvers:
 def get_qp_solver_class(solver_type: str) -> type[QPSolver]:
     """Return the class of the requested solver type, or raise a KeyError."""
     return available_qp_solvers[solver_type]
+
 def get_qubo_solver_class(solver_type: str) -> type[QUBOSolver]:
     """Return the class of the requested solver type, or raise a KeyError."""
     return available_qubo_solvers[solver_type]
+
+def get_miqp_solver_class(solver_type: str) -> type[MIQPSolver]:
+    """Return the class of the requested MIQP solver type, or raise a KeyError."""
+    return available_miqp_solvers[solver_type]

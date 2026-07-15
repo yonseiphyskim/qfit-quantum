@@ -46,24 +46,20 @@ def _apply_mode(args, options):
     user_set_qubo = args.qubo_solver != default_qubo
 
     if mode == "classical":
-        # qfit-3.0 behaviour: _solve_qubo() uses CVXPYSolver → MIQP
-        # CVXPYSolver implements both QPSolver and QUBOSolver;
-        # with integer constraints it behaves as MIQP.
-        options.qubo_solver = "CVXPYSolver"
+        # qfit-3.0 behaviour: _solve_miqp() with CVXPYSolver + SCIP
+        options.miqp_solver = "CVXPYSolver"
         options.qp_solver   = default_qp
         logger.info(
-            "[mode=classical] Final step: MIQP via qubo_solver=CVXPYSolver "
+            "[mode=classical] Final step: MIQP via CVXPYSolver + SCIP "
             "(original qfit-3.0 behaviour)"
         )
 
     elif mode == "quantum":
-        # qfit-quantum behaviour: _solve_qubo() uses quantum/SA sampler
+        # qfit-quantum behaviour: _solve_qubo() with D-Wave / SA sampler
         if not user_set_qubo:
-            # Default to CVXPYSolver if no quantum backend is available;
-            # users with D-Wave credentials should pass --qubo-solver explicitly.
             options.qubo_solver = default_qubo
         logger.info(
-            "[mode=quantum] Final step: QUBO annealing via qubo_solver=%s",
+            "[mode=quantum] Final step: QUBO sampler via qubo_solver=%s",
             options.qubo_solver,
         )
 
