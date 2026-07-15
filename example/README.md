@@ -54,10 +54,18 @@ mv composite_omit_map.mtz 7L0K_composite_omit_map.mtz
 
 **Step 3. Run `qfit_ligand`:**
 
+Use `--mode quantum` (QUBO, qFit-Quantum) or `--mode classical` (MIQP, qFit-3.0 behaviour):
+
 ```bash
+# QUBO mode — qFit-Quantum (requires D-Wave credentials)
 qfit_ligand 7L0K_composite_omit_map.mtz 7L0K.pdb A,1001 \
     -sm 'Cc1c(c[nH]c1C(=O)N[C@H](C)c2cc([nH]n2)C(=O)N)Cc3ccc(nc3)C(F)(F)F' \
-    -nc 7000
+    -nc 7000 --mode quantum
+
+# Classical MIQP mode — identical to qFit-3.0 (no D-Wave required)
+qfit_ligand 7L0K_composite_omit_map.mtz 7L0K.pdb A,1001 \
+    -sm 'Cc1c(c[nH]c1C(=O)N[C@H](C)c2cc([nH]n2)C(=O)N)Cc3ccc(nc3)C(F)(F)F' \
+    -nc 7000 --mode classical
 ```
 
 The main output is `multiconformer_ligand_bound_with_protein.pdb`.
@@ -81,9 +89,15 @@ phenix.cif_as_mtz 2VWX-sf.cif --extend_flags
 phenix.composite_omit_map 2VWX.pdb 2VWX-sf.mtz omit_type=refine
 mv composite_omit_map.mtz 2VWX_composite_omit_map.mtz
 
+# QUBO mode — qFit-Quantum
 qfit_ligand 2VWX_composite_omit_map.mtz 2VWX.pdb A,1889 \
     -sm 'c1cc(cc(c1)S(=O)(=O)N)Nc2nccc(n2)Nc3c(ccc4c3OCO4)Cl' \
-    -nc 7000
+    -nc 7000 --mode quantum
+
+# Classical MIQP mode — qFit-3.0 behaviour
+# qfit_ligand 2VWX_composite_omit_map.mtz 2VWX.pdb A,1889 \
+#     -sm 'c1cc(cc(c1)S(=O)(=O)N)Nc2nccc(n2)Nc3c(ccc4c3OCO4)Cl' \
+#     -nc 7000 --mode classical
 
 qfit_final_refine_ligand.sh 2VWX-sf.mtz
 ```
@@ -105,10 +119,17 @@ gunzip emd_17521.map.gz
 The `-em_lig` flag adjusts the workflow for cryo-EM maps to reduce overfitting risk:
 
 ```bash
+# QUBO mode — qFit-Quantum
 qfit_ligand emd_17521.map 8P78.pdb \
     -r 1.9 J,401 \
     -sm 'CCc1cnn2c1nc(cc2NCc3ccc[n+](c3)O)N4CCCC[C@H]4CCO' \
-    -em_lig
+    -em_lig --mode quantum
+
+# Classical MIQP mode — qFit-3.0 behaviour
+# qfit_ligand emd_17521.map 8P78.pdb \
+#     -r 1.9 J,401 \
+#     -sm 'CCc1cnn2c1nc(cc2NCc3ccc[n+](c3)O)N4CCCC[C@H]4CCO' \
+#     -em_lig --mode classical
 ```
 
 **Step 3. Refine the result for cryo-EM:**
@@ -121,6 +142,10 @@ qfit_final_refine_cryoem_ligand.sh emd_17521.map 1.9
 
 A few `qfit_ligand` flags appear in multiple examples above:
 
+- `--mode classical` — use the original qFit-3.0 MIQP solver (CVXPY + SCIP). No D-Wave
+  credentials required. This is the **default**.
+- `--mode quantum` — use the qFit-Quantum QUBO solver (D-Wave LeapHybridSampler).
+  Requires a [D-Wave Leap](https://cloud.dwavesys.com/leap/) account and `dwave config create`.
 - `-l 2FOFCWT,PH2FOFCWT` — map column labels for X-ray MTZ files (composite omit map).
 - `-r <resolution>` — explicit resolution in Å. Required for cryo-EM maps; optional
   for X-ray (read from the MTZ header by default).
