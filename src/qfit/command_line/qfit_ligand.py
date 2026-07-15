@@ -13,10 +13,48 @@ from qfit.command_line.custom_argparsers import ToggleActionFlag
 from qfit import Structure, Ligand
 from qfit.qfit import QFitLigand, QFitOptions
 from qfit.logtools import setup_logging, log_run_info
+from qfit.solvers import available_qp_solvers, available_qubo_solvers
 
 
 logger = logging.getLogger(__name__)
 os.environ["OMP_NUM_THREADS"] = "1"
+
+
+def _apply_mode(args, options):
+    """Translate --mode classical/quantum into concrete solver settings.
+
+    --mode classical  →  use the first available QP solver (MIQP, original qfit-3.0 behaviour)
+    --mode quantum    →  use the first available QUBO solver (QUBO sampler, qfit-quantum)
+
+    Advanced users can still override individual solvers via --qp-solver / --qubo-solver.
+    """
+    mode = getattr(args, "mode", "classical")
+
+    # Detect whether the user explicitly passed --qp-solver or --qubo-solver
+    # (argparse stores the default when not supplied, so we compare against defaults)
+    default_qp   = next(iter(available_qp_solvers.keys()))
+    default_qubo = next(iter(available_qubo_solvers.keys()))
+    user_set_qp   = args.qp_solver   != default_qp
+    user_set_qubo = args.qubo_solver != default_qubo
+
+    if mode == "classical":
+        # Original qfit-3.0 behaviour: MIQP step uses QP solver
+        if not user_set_qp:
+            options.qp_solver = default_qp
+        logger.info("[mode=classical] Using QP/MIQP solver: %s", options.qp_solver)
+
+    elif mode == "quantum":
+        # qfit-quantum behaviour: MIQP step replaced by QUBO sampler
+        if not user_set_qubo:
+            options.qubo_solver = default_qubo
+        logger.info("[mode=quantum] Using QUBO solver: %s", options.qubo_solver)
+
+    else:
+        raise ValueError(f"Unknown --mode value: {mode!r}. Choose 'classical' or 'quantum'.")
+
+    # Store mode on options so downstream code can branch if needed
+    options.mode = mode
+
 
 def build_argparser():
     p = get_base_argparser(__doc__,
@@ -229,7 +267,9 @@ def main():
     # Apply the arguments to options
     options = QFitOptions()
     options.apply_command_args(args)
-    
+
+    # Apply --mode: set solver defaults unless the user explicitly overrode them
+    _apply_mode(args, options)
 
     # Setup logger
     setup_logging(options=options, filename="qfit_ligand.log")

@@ -245,21 +245,36 @@ def get_base_argparser(description,
     )
 
     # ==============================
-    # Solver options (QUBO)
+    # Mode selection (classical vs quantum)
+    # ==============================
+    p.add_argument(
+        "--mode",
+        dest="mode",
+        choices=["classical", "quantum"],
+        default="classical",
+        help=(
+            "Solver mode: "
+            "'classical' uses the original MIQP solver (qfit-3.0 behaviour, default); "
+            "'quantum' uses the QUBO sampler (qfit-quantum, requires D-Wave or SA backend)."
+        ),
+    )
+
+    # ==============================
+    # Solver options (advanced — overrides --mode)
     # ==============================
     p.add_argument(
         "--qp-solver",
         dest="qp_solver",
         choices=available_qp_solvers.keys(),
         default=next(iter(available_qp_solvers.keys())),
-        help="Select the QP solver",
+        help="Select the QP solver (overrides --mode for the QP step)",
     )
     p.add_argument(
         "--qubo-solver",
         dest="qubo_solver",
         choices=available_qubo_solvers.keys(),
         default=next(iter(available_qubo_solvers.keys())),
-        help="Select the QUBO solver",
+        help="Select the QUBO solver (overrides --mode for the QUBO step)",
     )
     p.add_argument(
         "-p",

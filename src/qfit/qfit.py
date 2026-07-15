@@ -88,6 +88,9 @@ class QFitOptions:
         self.hydro = False
         self.rmsd_cutoff = DEFAULT_RMSD_CUTOFF
 
+        # Solver mode: 'classical' (MIQP, qfit-3.0) or 'quantum' (QUBO, qfit-quantum)
+        self.mode = "classical"
+
         # QUBO options
         self.qp_solver = None
         self.qubo_solver = None
@@ -1739,24 +1742,34 @@ class QFitLigand(_BaseQFit):
         # Only conformeres that pass QP scoring will be rotated and translated for additional sampling
         self.rot_trans()
 
-        # QUBO score conformer occupancy
-        logger.info("Solving QUBO within run.")
+        # Final occupancy selection: classical (MIQP) or quantum (QUBO)
         # Make sure b-factor array is the same length as coordinate array
         if len(self._bs) != len(self._coor_set):
             self._bs = np.tile(self._bs[0], (len(self._coor_set), 1))
         self._convert()
-        if self.options.ligand_bic:
-            self._solve_qubo(
-                threshold=self.options.threshold,
-                cardinality=self.options._ligand_cardinality,  # pylint: disable=protected-access
-                do_BIC_selection=True,
-            )
-        if not self.options.ligand_bic:
-            self._solve_qubo(
-                threshold=self.options.threshold,
-                cardinality=self.options._ligand_cardinality,  # pylint: disable=protected-access
-                do_BIC_selection=False
-            )
+
+        mode = getattr(self.options, "mode", "classical")
+        if mode == "classical":
+            # ── Classical mode: original qfit-3.0 MIQP solver ──────────────
+            logger.info("[mode=classical] Final occupancy selection via MIQP (QP solver).")
+            self._solve_qp()
+
+        else:
+            # ── Quantum mode: QUBO sampler (qfit-quantum) ───────────────────
+            logger.info("[mode=quantum] Final occupancy selection via QUBO sampler.")
+            if self.options.ligand_bic:
+                self._solve_qubo(
+                    threshold=self.options.threshold,
+                    cardinality=self.options._ligand_cardinality,  # pylint: disable=protected-access
+                    do_BIC_selection=True,
+                )
+            else:
+                self._solve_qubo(
+                    threshold=self.options.threshold,
+                    cardinality=self.options._ligand_cardinality,  # pylint: disable=protected-access
+                    do_BIC_selection=False,
+                )
+
         self._update_conformers()
 
         # Ensure there are no duplicate conformers in self._coor_set
