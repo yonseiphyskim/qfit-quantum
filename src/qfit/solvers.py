@@ -36,6 +36,49 @@ __all__ = [
 #   All solvers in this module must subclass either QPSolver or QUBOSolver, and conform to the interface.
 #   The functions in the "Helper Methods" section depend on the subclass membership of these ABCs.
 ###############################
+
+def _solve_miqp_with_fallback(problem: cp.Problem) -> str:
+    """Try SCIP, then the open-source ECOS_BB conic MIQP fallback."""
+    installed = set(cp.installed_solvers())
+    failures = []
+    for name in ("SCIP", "ECOS_BB"):
+        if name not in installed:
+            failures.append(f"{name}: not installed")
+            continue
+        if name == "ECOS_BB":
+            logger.warning("SCIP unavailable or failed; trying ECOS_BB MIQP fallback")
+        try:
+            # CVXPY checks compatibility and converts the quadratic objective
+            # to an equivalent SOC formulation for ECOS_BB.
+            problem.solve(solver=name)
+        except (cp.error.SolverError, RuntimeError, ImportError, OSError) as exc:
+            failures.append(f"{name}: {exc}")
+            continue
+        if problem.status != cp.OPTIMAL:
+            failures.append(f"{name}: status={problem.status}")
+            continue
+        variables = problem.variables()
+        if (problem.value is None or not np.isfinite(problem.value)
+                or any(v.value is None or not np.all(np.isfinite(v.value))
+                       for v in variables)):
+            failures.append(f"{name}: missing or non-finite solution")
+            continue
+        # ECOS_BB is intended for small problems. Reject visibly invalid
+        # solutions even when the backend reports an optimal status.
+        tolerance = 1e-5
+        if (any(np.max(c.violation()) > tolerance for c in problem.constraints)
+                or any(np.max(np.abs(v.value - np.clip(np.rint(v.value), 0, 1))) > tolerance
+                       for v in variables if v.attributes.get("boolean"))):
+            failures.append(f"{name}: solution violates constraints or integrality")
+            continue
+        return name
+    raise cp.error.SolverError(
+        "Cannot solve MIQP with SCIP or ECOS_BB. "
+        "Install pyscipopt (SCIP) or ecos (ECOS_BB). "
+        + "; ".join(failures)
+    )
+
+
 class GenericSolver(ABC):
     # Class variables
     driver_pkg_name: str
@@ -145,7 +188,7 @@ class MIQPSolver(GenericSolver):
     This is the original qfit-3.0 solver. Binary variables z_i ∈ {0,1}
     enforce discrete conformer selection with threshold/cardinality constraints:
         z_i * t_min ≤ ω_i ≤ z_i
-    solved exactly with CVXPY + SCIP.
+    solved with CVXPY + SCIP, with ECOS_BB as fallback.
     """
 
     @abstractmethod
@@ -548,7 +591,7 @@ class CVXPYSolver(QPSolver, QUBOSolver, MIQPSolver):
     def solve_miqp(self, threshold=0, cardinality=0):
         """Mixed-Integer QP solver (original qfit-3.0 behaviour).
 
-        Uses CVXPY + SCIP to solve with binary selection variables z_i ∈ {0,1}:
+        Uses CVXPY + SCIP (ECOS_BB fallback) with binary selection variables z_i ∈ {0,1}:
             min  0.5 w.T P w + q.T w
             s.t. Σ w_i ≤ 1
                  w_i - z_i ≤ 0          (w_i = 0 if z_i = 0)
@@ -571,9 +614,7 @@ class CVXPYSolver(QPSolver, QUBOSolver, MIQPSolver):
         if cardinality:
             constraints += [w - z <= 0, np.ones(m).T @ z <= cardinality]
         prob = cp.Problem(objective, constraints)
-        # Prefer SCIP (same as qfit-3.0); fall back to GLPK_MI if unavailable
-        miqp_solver = "SCIP" if "SCIP" in cp.installed_solvers() else "GLPK_MI"
-        prob.solve(solver=miqp_solver)
+        miqp_solver = _solve_miqp_with_fallback(prob)
         logger.info("MIQP solved with %s (status: %s)", miqp_solver, prob.status)
         self.objective_value = prob.value
         self._objective_value = 2 * prob.value + self.target.T @ self.target
