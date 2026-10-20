@@ -45,6 +45,7 @@ class TestQPSolver:
         assert np.isclose(solver.objective_value, 0.0, atol=1e-6)
 
 
+@pytest.mark.dwave
 @pytest.mark.parametrize("solver_class", available_qubo_solvers.values())
 class TestQUBOSolver:
     """Test QUBO solver with relaxed tolerances.
@@ -118,6 +119,7 @@ class TestQUBOSolver:
         assert solver.weights[2] > 0, "Conformer 2 should be selected"
 
 
+@pytest.mark.dwave
 @pytest.mark.parametrize("solver_class", available_qubo_solvers.values())
 class TestQUBOSolverReuse:
     """Test that a QUBO solver instance can be reused for multiple solves."""

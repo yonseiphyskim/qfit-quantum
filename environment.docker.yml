@@ -1,0 +1,29 @@
+# Validated Linux x86_64 environment. SCIP 9.1 is not published for Linux ARM64.
+name: qfit-quantum
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12.15
+  - numpy=2.4.6
+  - scipy=1.18.1
+  - cvxpy=1.7.1
+  - pyscipopt=5.1.1
+  - scip=9.1
+  - cctbx-base=2026.1
+  - rdkit=2025.9.5
+  - pandas
+  - pyparsing
+  - cvxopt
+  - tqdm
+  - molmass
+  - dimod
+  - ecos=2.0.14
+  - pip
+  - setuptools
+  - setuptools_scm
+  - wheel
+  - pytest
+  - hypothesis
+  - pytest-timeout
+  - pip:
+      - dwave-system==1.36.0

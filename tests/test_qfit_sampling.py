@@ -43,6 +43,7 @@ def _get_multi_conf_residues(multi_conf):
     return reference_confs
 
 
+@pytest.mark.dwave
 class TestQfitResidueSampling(QfitProteinSyntheticDataRunner):
     TRANSFORMER = "cctbx"
 

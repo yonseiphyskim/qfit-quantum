@@ -57,14 +57,35 @@ class TestComputeQUBOCoeffs(QUBOTestBase):
         Q, _ = solver.compute_qubo_coeffs()
         np.testing.assert_allclose(Q, Q.T, atol=1e-10)
 
-    def test_expected_matrix_size(self):
-        """Matrix size should be N*K + K + N*K + N*K + N + K for N conformers."""
+    @pytest.mark.parametrize("cardinality,width", [(None, 3), (0, 3), (1, 1), (2, 2), (4, 4)])
+    def test_expected_matrix_size(self, cardinality, width):
+        """Cardinality slack counts conformers, not occupancy increments."""
         solver = self.make_solver()
-        K = 10
-        N = 3  # number of valid (non-redundant) conformers
-        expected_size = N * K + K + N * K + N * K + N + K
-        Q, _ = solver.compute_qubo_coeffs(K=K)
+        K, N = 10, 3
+        expected_size = 3 * N * K + K + N + width
+        Q, _ = solver.compute_qubo_coeffs(K=K, cardinality=cardinality)
         assert Q.shape == (expected_size, expected_size)
+
+    @pytest.mark.parametrize("cardinality", [0, 1, 2, 3, 4])
+    def test_energy_equals_density_error_plus_physical_penalties(self, cardinality):
+        solver = self.make_solver()
+        N, K, delta, tmin = 3, 10, 0.1, 0.2
+        limit = cardinality or N
+        Q, constant = solver.compute_qubo_coeffs(cardinality=cardinality)
+        rng = np.random.default_rng(20261021)
+        for _ in range(100):
+            bits = rng.integers(0, 2, len(Q))
+            x, u, v, y, z, slack = np.split(bits, [N*K, N*K+K, 2*N*K+K,
+                                                   3*N*K+K, 3*N*K+K+N])
+            w = delta * x.reshape(N, K).sum(axis=1)
+            upper = delta * v.reshape(N, K).sum(axis=1)
+            lower = delta * y.reshape(N, K).sum(axis=1)
+            expected = np.sum((w @ solver.models - solver.target)**2)
+            expected += 100 * (w.sum() + delta*u.sum() - 1)**2
+            expected += 100 * np.sum((w + upper - z)**2)
+            expected += 100 * np.sum((w - lower - tmin*z)**2)
+            expected += 100 * (z.sum() + slack.sum() - limit)**2
+            assert bits @ Q @ bits + constant == pytest.approx(expected, abs=1e-8)
 
     def test_constant_is_positive(self):
         """The constant includes ρ_obs·ρ_obs which should be positive."""

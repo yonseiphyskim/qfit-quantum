@@ -608,7 +608,7 @@ class CVXPYSolver(QPSolver, QUBOSolver, MIQPSolver):
         w = cp.Variable(m)
         z = cp.Variable(m, boolean=True)
         objective = cp.Minimize(0.5 * cp.quad_form(w, cp.psd_wrap(P)) + q.T @ w)
-        constraints = [np.ones(m).T @ w <= 1]
+        constraints = [w >= 0, np.ones(m).T @ w <= 1]
         if threshold:
             constraints += [w - z <= 0, w >= threshold * z]
         if cardinality:
@@ -622,12 +622,14 @@ class CVXPYSolver(QPSolver, QUBOSolver, MIQPSolver):
         self.construct_weights()
 
     def solve_qp(self, split_threshold=3000):
+        if split_threshold < 1:
+            raise ValueError("split_threshold must be positive")
         if self.quad_obj is None or self.lin_obj is None:
             self.compute_quadratic_coeffs()
 
         valid_conformers = len(self.valid_indices)
         self._weights = np.zeros(valid_conformers)
-        splits = valid_conformers // split_threshold + 1  # number of splits
+        splits = max(1, (valid_conformers + split_threshold - 1) // split_threshold)
         for split in range(splits):
             # take every splits-th element with split as an offset, guaranteeing full coverage
             P = self.quad_obj[split::splits, split::splits]
@@ -638,11 +640,12 @@ class CVXPYSolver(QPSolver, QUBOSolver, MIQPSolver):
             constraints = [w >= np.zeros(m), np.ones(m).T @ w <= 1]
             prob = cp.Problem(objective, constraints)
             prob.solve()
-            # I'm not sure why objective_values is calculated this way, but doing
-            # so to be compatible with the former CPLEXSolver class
-            self._objective_value += 2 * prob.value + self.target.T @ self.target
-            self._objective_value /= splits
             self._weights[split::splits] = w.value / splits
+        # Report the RSS of the returned mixture, including cross terms between
+        # splits. Averaging partial objectives is not the mixture's objective,
+        # and accumulating them makes repeated solves depend on call history.
+        residual = self._weights @ self.models[self.valid_indices] - self.target
+        self._objective_value = float(residual @ residual)
         self.construct_weights()
 ###############################
 # Helper methods

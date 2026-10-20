@@ -23,6 +23,8 @@ SKIP_ME = is_github_pull_request() or \
     os.environ.get("QFIT_ALL_TESTS", "false").lower() == "false"
 POST_MERGE_ONLY = pytest.mark.skipif(SKIP_ME, reason="Skipping post-merge-only ligand tests")
 
+pytestmark = pytest.mark.dwave
+
 class SyntheticMapRunner(BaseTestRunner):
     DATA = op.join(op.dirname(__file__), "data")
 

@@ -49,6 +49,9 @@ Because this software also relies on D-Wave Ocean tools, please cite the relevan
 
 ## Installation
 
+For a tested Linux container, offline tests, and VS Code setup, see
+[Docker and compatibility tests](docs/docker.md).
+
 ### 1. Clone and create the environment
 
 ```bash
@@ -88,11 +91,16 @@ If you prefer to manage dependencies manually, qFit-Quantum requires:
 
 #### Installation
 
-If installation fails with a NumPy or `cvxpy` import error, this is usually due to a stale NumPy ABI from a previous install (for example, after upgrading from NumPy 1.x to 2.x). Clear the build cache and reinstall:
+Use `environment.yml` to install a compatible dependency combination. In particular,
+CVXPY 1.8+ can fail with NumPy 1.26, and NumPy 2.5 is incompatible with the tested
+CCTBX MRC reader. Rebuilding qFit alone does not resolve these dependency errors.
+
+After correcting the environment, rebuild the extension if a NumPy ABI error remains:
 
 ```bash
-rm -rf build/ src/qfit/_extensions/*.so
-pip install --force-reinstall --no-deps --no-cache-dir .
+rm -rf build/
+python -m pip install setuptools setuptools_scm wheel
+python -m pip install --force-reinstall --no-deps --no-cache-dir --no-build-isolation .
 ```
 
 If `mamba` is not available on your system, replace it with `conda` in the install command above:

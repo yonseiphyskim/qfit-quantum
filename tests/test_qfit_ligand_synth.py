@@ -117,6 +117,7 @@ class TestQfitLigandSyntheticData(QfitLigandRunner, SyntheticMapRunner):
         assert np.all(protein.altloc == "")
         self._validate_write_intermediate_conformers_zxi()
 
+    @pytest.mark.dwave
     def test_qfit_ligand_solver_zxi(self):
         """
         Test the behavior of the QP and QUBO solvers in qfit_ligand, using

@@ -25,14 +25,15 @@ def main():
         "setuptools_scm",
     ]
     install_requires = [
-        "numpy>=1.20,<3",
+        "numpy>=1.20,<2.5",
         "scipy>=1.0",
-        "cvxpy",
+        "cvxpy>=1.7,<1.8",
         "pyscipopt>=5.1.1",
         "pandas>=1.2",
         "pyparsing>=2.2.0",
         "tqdm>=4.0.0",
         "molmass",
+        "ecos>=2,<3",
         "rdkit",
         "dimod",
         "dwave-system",
@@ -40,7 +41,7 @@ def main():
 
     setup(
         name="qfit",
-        use_scm_version=True,
+        use_scm_version={"fallback_version": "0.0.0+archive"},
         author="Stephanie A. Wankowicz, Blake Riley, Jessica Flowers, Gydo C.P. van Zundert, Saulo H.P. de Oliveira, and Henry van den Bedem",
         author_email="stephanie@wankowiczlab.com",
         project_urls={"Documentation": "https://github.com/ExcitedStates/qfit-3.0/"},
@@ -56,7 +57,6 @@ def main():
             "console_scripts": [
                 "qfit_protein = qfit.command_line.qfit_protein:main",
                 "qfit_ligand  = qfit.command_line.qfit_ligand:main",
-                "qfit_covalent_ligand = qfit.command_line.qfit_covalent_ligand:main",
                 "qfit_prep_map = qfit.command_line.qfit_prep_map:main",
                 "qfit_density = qfit.command_line.qfit_density:main",
                 "qfit_mtz_to_ccp4 = qfit.command_line.mtz_to_ccp4:main",

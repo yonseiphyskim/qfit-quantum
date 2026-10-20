@@ -40,12 +40,12 @@ class Validator:
     def fisher_z(self, structure, rmask=1.5, simple=True):
         model_map = XMap.zeros_like(self.xmap)
         model_map.set_space_group("P1")
-        transformer = self._get_transformer(structure, model_map)
+        transformer = self._get_transformer(structure, model_map, simple=simple, em=self.em)
         transformer.mask(rmask)
         mask = model_map.array > 0
         nvoxels = mask.sum()
         # mv = nvoxels * self.xmap.voxel_volume
-        mv = nvoxels * np.product(self.xmap.voxelspacing) * self.xmap.unit_cell.calc_v()
+        mv = nvoxels * np.prod(self.xmap.voxelspacing) * self.xmap.unit_cell.calc_v()
         model_map.array.fill(0)
         transformer.density()
         corr = np.corrcoef(self.xmap.array[mask], model_map.array[mask])[0, 1]
@@ -62,20 +62,20 @@ class Validator:
         combined = structure1.combine(structure2)
         model_map = XMap.zeros_like(self.xmap)
         model_map.set_space_group("P1")
-        transformer = self._get_transformer(combined, model_map)
+        transformer = self._get_transformer(combined, model_map, simple=simple, em=self.em)
         transformer.mask(rmask)
         mask = model_map.array > 0
         nvoxels = mask.sum()
         # mv = nvoxels * self.xmap.voxel_volume
-        mv = nvoxels * np.product(self.xmap.voxelspacing) * self.xmap.unit_cell.calc_v()
+        mv = nvoxels * np.prod(self.xmap.voxelspacing) * self.xmap.unit_cell.calc_v()
 
         # Get density values of xmap, and both structures
         target_values = self.xmap.array[mask]
-        transformer = self._get_transformer(structure1, model_map, simple=simple)
+        transformer = self._get_transformer(structure1, model_map, simple=simple, em=self.em)
         model_map.array.fill(0)
         transformer.density()
         model1_values = model_map.array[mask]
-        transformer = self._get_transformer(structure2, model_map, simple=simple)
+        transformer = self._get_transformer(structure2, model_map, simple=simple, em=self.em)
         model_map.array.fill(0)
         transformer.density()
         model2_values = model_map.array[mask]

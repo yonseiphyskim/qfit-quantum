@@ -1,41 +1,67 @@
-name: tests
+name: compatibility
 
 on:
   push:
-    branches:
-    - main
-    - dev
+    branches: [main, dev]
   pull_request:
-    branches:
-    - main
-    - dev
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  test:
-    name: Build & run tests (${{ matrix.python-version }}, ${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ['ubuntu-latest', 'macos-latest']
-        python-version: ['3.9', '3.10']
+  docker-offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
+      - name: Build Linux amd64 image
+        run: |
+          docker build --platform linux/amd64 \
+            --build-arg QFIT_VERSION=0.0.0+ci \
+            --build-arg VCS_REF="${GITHUB_SHA}" \
+            -t qfit-quantum:ci .
+      - name: Test without network access or solver credentials
+        run: |
+          mkdir -p test-results
+          docker create --name qfit-tests --network none \
+            qfit-quantum:ci sh scripts/test_offline.sh --junitxml=/tmp/results.xml
+          docker start -a qfit-tests || true
+          status=$(docker inspect qfit-tests --format '{{.State.ExitCode}}')
+          docker cp qfit-tests:/tmp/results.xml test-results/results.xml || true
+          docker logs qfit-tests > test-results/docker.log 2>&1
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-amd64-test-results
+          path: test-results/
+      - name: Clean up
+        if: always()
+        run: docker rm -f qfit-tests || true
+
+  macos-offline:
+    runs-on: macos-14
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
       - uses: conda-incubator/setup-miniconda@v3
         with:
-          channels: anaconda,ibmdecisionoptimization
-          auto-activate-base: false
-          python-version: ${{ matrix.python-version }}
+          miniforge-version: latest
+          channels: conda-forge
+          channel-priority: strict
           environment-file: environment.yml
           activate-environment: qfit-quantum
-      - name: Conda info
-        shell: bash -l {0}
+          python-version: "3.12"
+      - name: Install and test
+        shell: bash -el {0}
         run: |
-          conda info
-          conda list
-      - name: Run pytest with the Conda environment
-        shell: bash -l -o pipefail {0}
-        run: |
-          pip install .
-          conda install pytest hypothesis[numpy]
-          pytest --durations=40
+          python -m pip install . pytest hypothesis pytest-timeout
+          python -m pip check
+          sh scripts/test_offline.sh --junitxml=results.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-test-results
+          path: results.xml
