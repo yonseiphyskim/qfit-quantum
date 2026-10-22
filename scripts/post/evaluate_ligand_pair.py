@@ -64,7 +64,7 @@ def evaluate(mapfile, classical, quantum, selection, label='2FOFCWT,PH2FOFCWT', 
     if set(ligands[0].resn) != set(ligands[1].resn):
         raise ValueError('Ligand identities differ')
     footprint = ligands[0].combine(ligands[1])
-    xmap = XMap.fromfile(str(mapfile), label=label).canonical_unit_cell()
+    xmap = XMap.fromfile(str(mapfile), label=label, resolution=resolution).canonical_unit_cell()
     MapScaler(xmap, em=em).scale(footprint, radius=1.5)
     local_map = xmap.extract(footprint.coor, padding=8)
     validator = Validator(local_map, local_map.resolution, '.', em=em)
