@@ -314,11 +314,10 @@ class CVXPYSolver(QPSolver, QUBOSolver, MIQPSolver):
             S_y[i, i*K:(i+1)*K] = 1.0
         c = np.ones(N)
 
-        # Cardinality slack is an integer slack for sum_i z_i <= cardinality.
-        # It represents s_4 = sum_l k_l in {0, 1, ..., cardinality}.
-        # When cardinality is None or non-positive, fall back to N so the
-        # construction remains well-defined in threshold-selection runs.
-        card_slack_width = int(cardinality) if cardinality is not None and cardinality > 0 else N
+        # Paper v1 encodes every slack on the occupancy grid, including s4.
+        # Its restricted range [0, K*Delta] is intentional, not an exact
+        # encoding of every MIQP-feasible cardinality (see paper limitation).
+        card_slack_width = K
         d = np.ones(card_slack_width)
 
         # ------------------------------------------------------------
@@ -358,17 +357,17 @@ class CVXPYSolver(QPSolver, QUBOSolver, MIQPSolver):
         # ------------------------------------------------------------
         # Sum-to-cardinality constraint  (Σ z + s_4 = cardinality)
         #
-        # The cardinality slack s_4 is an integer slack, not an occupancy-grid
-        # slack. It is unary encoded with `cardinality` bits when cardinality is
-        # positive, and with N bits in threshold-selection runs.
+        # P4 = (sum(z) + Delta*sum(k) - cardinality)**2, exactly as
+        # printed in the paper. Both cross blocks require Delta; the
+        # slack/slack block requires Delta**2.
         # ------------------------------------------------------------
         if cardinality is None or cardinality <= 0:
             cardinality = N
         Q_sum2 = lam3 * np.block([
-             [np.outer(c, c), np.outer(c, d)],
-             [np.outer(d, c), np.outer(d, d)]
+             [np.outer(c, c), Delta * np.outer(c, d)],
+             [Delta * np.outer(d, c), Delta**2 * np.outer(d, d)]
         ])
-        c_sum2 = -2 * lam3 * cardinality * np.concatenate([c, d])
+        c_sum2 = -2 * lam3 * cardinality * np.concatenate([c, Delta * d])
         const_sum2 = lam3 * cardinality**2
         # ------------------------------------------------------------
         # Combine into single block matrix

@@ -38,6 +38,26 @@ def read_structure(path, ignore_anisou=False):
         return Structure.fromfile(str(derived))
 
 
+def occupancy_weighted_strain(ligand, energies):
+    """Sum refined conformer occupancy times library strain; never take min."""
+    labels = sorted(set(str(x) for x in ligand.altloc) - {''}) or ['']
+    if set(energies) != set(labels):
+        raise ValueError('Strain labels must exactly match final ligand conformers')
+    records = []
+    for altloc in labels:
+        q = ligand.q[ligand.altloc == altloc]
+        energy = float(energies[altloc])
+        if not len(q) or not np.isfinite(q).all() or not np.allclose(q, q[0], atol=1e-6, rtol=0):
+            raise ValueError('Conformer must have a single finite refined occupancy')
+        if not 0 <= q[0] <= 1 or not np.isfinite(energy):
+            raise ValueError('Invalid occupancy or strain energy')
+        records.append({'altloc': altloc, 'occupancy': float(q[0]), 'strain': energy})
+    return {'conformers': records,
+            'occupancy_weighted_strain': sum(x['occupancy']*x['strain'] for x in records),
+            'occupancy_sum': sum(x['occupancy'] for x in records),
+            'aggregation': 'sum of refined occupancy times conformer strain; no renormalization'}
+
+
 def evaluate(mapfile, classical, quantum, selection, label='2FOFCWT,PH2FOFCWT', edia=False, resolution=None, ignore_anisou=False):
     structures = [read_structure(p, ignore_anisou) for p in (classical, quantum)]
     ligands = [select_ligand(s, selection) for s in structures]
@@ -84,10 +104,26 @@ def main():
     parser.add_argument('--edia',action='store_true')
     parser.add_argument('--ignore-anisou',action='store_true',help='Explicit isotropic derivative for legacy PDBs; preserve original files and atom records')
     parser.add_argument('--resolution',type=float)
+    parser.add_argument('--classical-strain-json')
+    parser.add_argument('--quantum-strain-json')
     args=parser.parse_args()
+    if bool(args.classical_strain_json) != bool(args.quantum_strain_json):
+        parser.error('Provide per-conformer strain inputs for both models')
     if Path(args.output).exists():
         parser.error('Output already exists; choose a new path')
     result=evaluate(args.map,args.classical,args.quantum,args.selection,args.label,args.edia,args.resolution,args.ignore_anisou)
+    if args.classical_strain_json:
+        for name, model, source in [('classical',args.classical,args.classical_strain_json),
+                                    ('quantum',args.quantum,args.quantum_strain_json)]:
+            payload=json.loads(Path(source).read_text())
+            if not payload.get('method') or not payload.get('library_version'):
+                raise ValueError('Strain input must identify method and library_version')
+            ligand=select_ligand(read_structure(model,args.ignore_anisou),args.selection)
+            result[name]['strain']=occupancy_weighted_strain(ligand,payload['energies'])
+            result[name]['strain']['provenance']={'path':str(Path(source).resolve()),
+                'sha256':hashlib.sha256(Path(source).read_bytes()).hexdigest(),
+                'method':payload['method'],'library_version':payload['library_version']}
+        result['delta_strain']=result['quantum']['strain']['occupancy_weighted_strain']-result['classical']['strain']['occupancy_weighted_strain']
     with open(args.output,'x') as handle:
         json.dump(result,handle,indent=2,allow_nan=False)
 

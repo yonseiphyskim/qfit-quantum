@@ -1,6 +1,6 @@
 # Version scope
 
-This document describes the corrected implementation, not the historical paper-v1 objective. Paper v1 uses ten 0.1 cardinality slack bits (M=31N+20); this implementation uses Kmax unit bits (M=31N+10+Kmax). Their energies and optima can differ. See [reproducibility](reproducibility.md).
+This document describes the implementation of the paper v1 equations. Every slack uses ten 0.1 bits, giving M=31N+20. The recovered historical source is separately preserved and has different cardinality coefficients. See [reproducibility](reproducibility.md).
 
 # QUBO Formulation Notes
 
@@ -82,12 +82,18 @@ variables. The implementation uses the following bit-widths.
 | `s1` | `sum_i w_i <= 1` | 10 |
 | `s2i` | `w_i <= z_i` | 10 per conformer |
 | `s3i` | `w_i >= w_min z_i` | 10 per conformer |
-| `s4` | `sum_i z_i <= Kmax` | `Kmax` |
+| `s4` | `sum_i z_i <= Kmax` | 10 |
 
-The first three slacks are occupancy-related and use the same 0.1 unary grid as
-the occupancy variables. The cardinality slack `s4` is different: it represents
-an integer gap in the number of selected conformers and is therefore encoded
-with `Kmax` unary bits rather than with the 0.1 occupancy grid.
+All four slacks use the 0.1 unary grid. In particular,
+`P4 = (sum(z) + 0.1*sum(cardinality_bits) - Kmax)**2`.
+The cross coefficients are proportional to Delta and the slack-square
+coefficients to Delta squared. With ten bits, s4 can reach only 1. For
+Kmax=3 and one active indicator, the minimum P4 is 1. This limitation is
+explicitly described in the paper and is retained in this implementation.
+
+The variable ordering is occupancy (10N), total slack (10), upper slack (10N),
+lower slack (10N), indicators (N), cardinality slack (10). Random-bit energy
+tests compare the assembled matrix directly with the four printed equations.
 
 ## RSCC and EDIAm Interpretation
 

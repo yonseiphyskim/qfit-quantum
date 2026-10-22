@@ -37,9 +37,10 @@ most three conformers. Reproducing a summary is not validation of its metric.
   lambda4*(Z+Delta*T-Kmax)². Later versions first changed to ten integer slack
   bits, then to Kmax integer bits. Matching M=31N+20 alone is insufficient.
 
-These require scientific correction/reanalysis, not only a software patch.
-The current code uses the corrected integer slack objective, with independent
-energy-equation tests. Do not attribute new outputs to the original experiment.
+These historical discrepancies are recorded as provenance findings. The current
+implementation target is the published method; this work does not edit the manuscript.
+The current code follows the printed paper equations, including ten 0.1
+cardinality slack bits, with independent energy-equation tests. Do not attribute new outputs to the original experiment.
 
 ## New paired ligand evaluation
 
@@ -99,3 +100,27 @@ claimed as experiments performed for paper v1. Upstream licenses are preserved.
 Ligand EDIA evaluation extracts a periodic local map with 12 Å padding and retains
 the full-map mean and standard deviation. This supports ligand coordinates outside
 the canonical unit cell without indexing or wrapping the density grid incorrectly.
+
+## Paper-method alignment (2026-10-22)
+
+The manuscript is the specification and is not edited by this code work.
+The current QUBO implements the printed P1--P4 squares, 0.1 grid, ten bits for
+all slacks, and 31N+20 variables. The documented restricted cardinality-slack
+range is retained. The historical archive is unchanged. Numerical agreement
+with the equations does not imply identical stochastic outputs or table values.
+
+Ligand BIC remains off by default; X-ray Kmax=3 and cryo-EM Kmax=2, the 0.002
+QP filter, 0.2 minimum selection occupancy, and direct-coordinate duplicate
+criterion are retained. Penalties default to 100; omit experimental penalty
+and time-limit environment overrides when running the paper protocol.
+
+The paired evaluator already uses one common map, combined-footprint scaling,
+and a common extracted map volume for RSCC, and the same EDIA implementation
+for both final models. It additionally supports `--classical-strain-json` and
+`--quantum-strain-json`: each JSON must contain `method`, `library_version`, and
+`energies` mapping every final altloc to its torsion-library energy in kcal/mol.
+Strain is summed using the actual final PDB conformer occupancies. Shared atoms
+do not become another conformer, missing or extra altlocs are errors, and no
+minimum or silent renormalization is substituted. These inputs must come from
+the specified torsion-library method; the aggregator does not generate them.
+The original torsion-library executable/database remains unrecovered.
