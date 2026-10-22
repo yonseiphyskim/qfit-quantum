@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reproduce reported-table arithmetic, NOT the validity of the old metrics."""
+"""Calculate summary counts from the reported benchmark tables."""
 import csv,json
 from pathlib import Path
 
