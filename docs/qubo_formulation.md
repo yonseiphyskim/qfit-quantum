@@ -1,6 +1,6 @@
 # Version scope
 
-This document describes the implementation of the paper v1 equations. Every slack uses ten 0.1 bits, giving M=31N+20. The recovered historical source is separately preserved and has different cardinality coefficients. See [reproducibility](reproducibility.md).
+This document describes the implementation of the paper v1 equations. Every slack uses ten 0.1 bits, giving M=31N+20. Record the source revision for each run; see [version and reproduction details](reproducibility.md).
 
 # QUBO Formulation Notes
 
@@ -45,7 +45,7 @@ does not directly optimize RSCC, EDIAm, R-free, or R-work.
 
 ## Fixed Penalty Weights
 
-The corrected implementation defaults to fixed penalty weights for paired comparisons:
+The current implementation defaults to fixed penalty weights for paired comparisons:
 
 ```text
 lambda_0 = lambda_1 = lambda_2 = lambda_3 = 100
