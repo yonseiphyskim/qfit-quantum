@@ -2,7 +2,6 @@
 
 The recovered source at commit `a59b388` and the separately preserved `paper-v1`
 bundle provide historical code, reported tables, structures, maps and logs.
-The correspondence between historical runs and reported metrics is under review.
 Record the source revision and input hashes when evaluating or comparing runs.
 Current and archived implementations are versioned separately; solver coefficients
 and evaluation interfaces depend on the selected revision.
