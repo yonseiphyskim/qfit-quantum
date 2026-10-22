@@ -486,12 +486,21 @@ class CVXPYSolver(QPSolver, QUBOSolver, MIQPSolver):
         # -----------------------------------------------
         # Step 3. D-Wave Hybrid Sampling
         # -----------------------------------------------
-        sampler = LeapHybridSampler()
         time_limit_env = os.environ.get("QFIT_DWAVE_TIME_LIMIT")
         sample_kwargs = {"label": "qfit-QUBO-hybrid"}
         if time_limit_env:
             sample_kwargs["time_limit"] = float(time_limit_env)
-        sampleset = sampler.sample(bqm, **sample_kwargs)
+        checkpoint = getattr(self, "selection_checkpoint", None)
+        if checkpoint is not None:
+            sampleset = checkpoint.sample(bqm, LeapHybridSampler, sample_kwargs)
+        else:
+            sampler = LeapHybridSampler()
+            try:
+                sampleset = sampler.sample(bqm, **sample_kwargs)
+                sampleset.resolve()
+            finally:
+                if hasattr(sampler, "close"):
+                    sampler.close()
 
         best_sample = sampleset.first.sample
         objective_value = sampleset.first.energy * scale + const
@@ -554,12 +563,21 @@ class CVXPYSolver(QPSolver, QUBOSolver, MIQPSolver):
         # -----------------------------------------------
         # Step 3. D-Wave Hybrid Sampling
         # -----------------------------------------------
-        sampler = LeapHybridSampler()
         time_limit_env = os.environ.get("QFIT_DWAVE_TIME_LIMIT")
         sample_kwargs = {"label": "qfit-QUBO-hybrid"}
         if time_limit_env:
             sample_kwargs["time_limit"] = float(time_limit_env)
-        sampleset = sampler.sample(bqm, **sample_kwargs)
+        checkpoint = getattr(self, "selection_checkpoint", None)
+        if checkpoint is not None:
+            sampleset = checkpoint.sample(bqm, LeapHybridSampler, sample_kwargs)
+        else:
+            sampler = LeapHybridSampler()
+            try:
+                sampleset = sampler.sample(bqm, **sample_kwargs)
+                sampleset.resolve()
+            finally:
+                if hasattr(sampler, "close"):
+                    sampler.close()
 
         best_sample = sampleset.first.sample
         objective_value = sampleset.first.energy * scale + const

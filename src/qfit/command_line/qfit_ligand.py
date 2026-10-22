@@ -74,6 +74,8 @@ def build_argparser():
                            default_enable_external_clash=True,
                            default_transformer="qfit")
 
+    p.add_argument("--resume-checkpoint", help="Resume final selection offline from saved candidates and responses; requires a new output directory")
+
     p.add_argument(
         "-em",
         "--cryo_em",
@@ -270,6 +272,8 @@ def prepare_qfit_ligand(options):
 def main():
     p = build_argparser()
     args = p.parse_args()
+    if args.resume_checkpoint and os.path.exists(args.directory):
+        raise ValueError("Resume requires a new output directory; existing results are preserved")
     os.makedirs(args.directory, exist_ok=True)
     if not args.pdb == None:
         pdb_id = args.pdb + "_"
@@ -291,7 +295,15 @@ def main():
     qfit_ligand, chainid, resi, icode, receptor = prepare_qfit_ligand(options=options)  # pylint: disable=unused-variable
 
     time0 = time.time()
-    qfit_ligand.run()
+    if args.resume_checkpoint:
+        from qfit.selection_checkpoint import SelectionCheckpoint
+        checkpoint = SelectionCheckpoint.open(args.resume_checkpoint, qfit_ligand)
+        qfit_ligand._selection_checkpoint = checkpoint
+        qfit_ligand.finish_selection()
+    else:
+        if options.mode == "quantum":
+            options.selection_checkpoint = os.path.join(options.directory, "selection_checkpoint")
+        qfit_ligand.run()
     logger.info(f"Total time: {time.time() - time0}s")
 
     # POST QFIT LIGAND WRITE OUTPUT

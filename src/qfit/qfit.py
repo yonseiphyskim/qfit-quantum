@@ -429,6 +429,7 @@ class _BaseQFit(ABC):
         qubo_solver_class = get_qubo_solver_class(self.options.qubo_solver)
         assert len(self._models) > 0
         solver = qubo_solver_class(self._target, self._models)
+        solver.selection_checkpoint = getattr(self, "_selection_checkpoint", None)
 
         # Threshold selection by BIC:
         if do_BIC_selection:
@@ -1792,6 +1793,14 @@ class QFitLigand(_BaseQFit):
             self._bs = np.tile(self._bs[0], (len(self._coor_set), 1))
         self._convert()
 
+        self.finish_selection()
+
+    def finish_selection(self):
+        """Finish from exact final candidate arrays, including on offline resume."""
+        from qfit.selection_checkpoint import SelectionCheckpoint
+        if getattr(self.options, "selection_checkpoint", None):
+            self._selection_checkpoint = SelectionCheckpoint.create(
+                self.options.selection_checkpoint, self)
         mode = getattr(self.options, "mode", "classical")
         if mode == "classical":
             # ── qfit-3.0 original: MIQP via CVXPY + SCIP ───────────────────
@@ -1856,18 +1865,19 @@ class QFitLigand(_BaseQFit):
         for idx, conf in enumerate(qubo_coor_set):
             b = self._bs
             self.ligand.coor = conf
-            self.ligand.b = b[0]
+            self.ligand.b = b[idx]
             if not self._sym_mate_cd():
                 if final_idx_set:
                     final_idx_set.append(idx)
                     final_coor_set.append(conf)
-                    final_bs.append(b[0])
+                    final_bs.append(b[idx])
                 else:
                     final_idx_set.append(idx)
                     final_coor_set.append(conf)
-                    final_bs.append(b[0])
+                    final_bs.append(b[idx])
         self._coor_set = final_coor_set
         self._bs = final_bs
+        self._occupancies = np.asarray(self._occupancies)[final_idx_set]
 
     def random_unconstrained(self):
         """

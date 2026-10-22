@@ -232,3 +232,43 @@ More options and examples are in the [`example/`](example/) directory.
 The code is licensed under the MIT license (see `LICENSE`).
 
 Several modules were originally taken from the `pymmlib` package, licensed under the Artistic License 2.0. See the `licenses/` directory for details.
+
+
+### Recovering final ligand selection and refinement
+
+Quantum-mode `qfit_ligand` writes `selection_checkpoint/` in its output directory
+before the final solver submission. It stores lossless candidate coordinates,
+B-factors, densities, the input/options/code identity, each exact BQM, and each
+resolved response. Keep the entire directory and the original input files.
+Response files are published atomically before selection/output continues.
+
+To resume, repeat the original `qfit_ligand` arguments, adding
+`--resume-checkpoint /absolute/path/to/selection_checkpoint -d /new/output/path`.
+The output directory must not already exist. Resume restores the saved candidates
+and uses only saved responses: it never creates a D-Wave sampler, regenerates
+candidates, or falls back to another solver. Missing responses, altered inputs,
+changed code/options, or mismatched BQMs stop the run. A failure before any response
+was durably saved preserves the candidates but cannot finish selection offline.
+Historical runs without a candidate checkpoint cannot be repaired from a bitstring
+alone. This recovery path targets the final ligand selection stage, not earlier
+candidate generation. Keep the same software environment for replay.
+
+Once the qFit PDBs exist, refinement can be started/retried independently:
+
+```bash
+python scripts/post/resume_ligand_refinement.py \
+  --source /absolute/path/to/qfit-output \
+  --reflections /absolute/path/to/observations.mtz \
+  --output /absolute/path/to/refinement-recovery \
+  --phenix-env /absolute/path/to/phenix_env.sh
+```
+
+Use the qFit environment on `PATH`. Rerun this same command after a failure.
+The runner preserves immutable input copies and failed attempt directories, then
+restarts the Phenix refinement stage in a fresh attempt. It does not continue an
+individual Phenix macrocycle. A successful run is checksum-verified and returned
+without another refinement. A lock prevents concurrent attempts in one output
+root. `--timeout-seconds` terminates the attempt's process group and records a
+failure. No selection solver is invoked by this runner. Inputs, script or environment
+setup changes require a new output root. Refinement still requires a working
+Phenix installation and the original reflection/free-flag data.
