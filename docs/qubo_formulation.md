@@ -1,3 +1,7 @@
+# Version scope
+
+This document describes the corrected implementation, not the historical paper-v1 objective. Paper v1 uses ten 0.1 cardinality slack bits (M=31N+20); this implementation uses Kmax unit bits (M=31N+10+Kmax). Their energies and optima can differ. See [reproducibility](reproducibility.md).
+
 # QUBO Formulation Notes
 
 This document records implementation details needed to reproduce the QUBO stage
@@ -41,13 +45,13 @@ does not directly optimize RSCC, EDIAm, R-free, or R-work.
 
 ## Fixed Penalty Weights
 
-The benchmark implementation uses fixed penalty weights for paired comparisons:
+The corrected implementation defaults to fixed penalty weights for paired comparisons:
 
 ```text
 lambda_0 = lambda_1 = lambda_2 = lambda_3 = 100
 ```
 
-These weights are kept fixed across paired runs so that the benchmark compares
+For new controlled paired runs, keep these weights fixed so that the comparison uses
 the common QUBO backend rather than per-instance penalty tuning.
 
 ## Unary Occupancy Encoding

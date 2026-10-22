@@ -8,17 +8,17 @@ qFit is a suite of programs for modeling multiconformer protein structures from 
 
 ## What's Different from qFit-3.0
 
-The original qFit-3.0 solves the conformer-selection problem with a two-stage **QP → MIQP** pipeline. The MIQP uses hard constraints (sum-to-one, minimum occupancy, cardinality limit) and is NP-hard, with computational cost that grows rapidly as the number of candidate conformers increases.
+The original qFit-3.0 solves the conformer-selection problem with a two-stage **QP → MIQP** pipeline. The MIQP uses hard constraints (total occupancy ≤ 1, minimum occupancy, cardinality limit) and is NP-hard, with computational cost that grows rapidly as the number of candidate conformers increases.
 
 qFit-Quantum replaces only the final discrete-selection stage with a **QP → QUBO** pipeline:
 
-1. **QUBO formulation.** Continuous occupancy weights are discretized via unary encoding (`w_i = Δ · Σ_k y_ik` with `K = 10` and `Δ = 0.1`). The MIQP inequality constraints (sum-to-one, upper/lower occupancy bounds, cardinality) are converted to equality constraints with non-negative slack variables and incorporated into the objective as quadratic penalty terms (λ₁–λ₄ = 100). The resulting QUBO matrix is symmetrized via `Q ← (Q + Qᵀ)/2`.
+1. **QUBO formulation.** Continuous occupancy weights are discretized via unary encoding (`w_i = Δ · Σ_k y_ik` with `K = 10` and `Δ = 0.1`). The MIQP inequality constraints (total occupancy ≤ 1, upper/lower occupancy bounds, cardinality) are converted to equality constraints with non-negative slack variables and incorporated into the objective as quadratic penalty terms (λ₁–λ₄ = 100). The resulting QUBO matrix is symmetrized via `Q ← (Q + Qᵀ)/2`.
 
 2. **Hybrid quantum–classical optimization.** The QP stage is solved classically with [CVXPY](https://www.cvxpy.org); only the final discrete selection is delegated to D-Wave's [LeapHybridSampler](https://docs.dwavesys.com/docs/latest/c_solver_parameters.html), which combines classical decomposition with quantum-annealing subroutines.
 
-3. **Paired benchmark.** Candidate conformer generation, calculated densities, initial QP occupancy estimates, BIC-based model selection, and Phenix refinement are kept identical between the MIQP and QUBO workflows. Differences between the two pipelines arise solely from the final discrete-selection backend.
+3. **Paired benchmark.** The published runs generated candidate pools independently and did not use ligand BIC selection. The comparison changes formulation, occupancy discretization, and solver together; it does not isolate a quantum speedup. Current code uses corrected integer cardinality slack and is not the exact paper-v1 implementation. See [reproducibility](docs/reproducibility.md).
 
-Across an 83-entry paired X-ray ligand benchmark, QUBO-based selection improved the balance between ligand RSCC and torsion strain in the majority of entries, with weaker dependence of solver runtime on the number of logical binary variables. See the accompanying paper for full results.
+**Reproducibility status (2026-10-22).** The archived 83-entry table reproduces the published counts, but a source-data audit identified incompatible RSCC aggregation (classical whole-structure means versus quantum ligand values), an EDIA-like/EDIAm mismatch, and strain aggregation inconsistencies. The historical cardinality coefficients also differ from the printed penalty equation. Published directional counts are not validated like-for-like ligand comparisons. Historical evidence is preserved separately from corrected code and new evaluations; see [the audit and version policy](docs/reproducibility.md).
 
 Key code changes are localized to `src/qfit/solvers.py` (QUBO coefficient assembly, D-Wave integration, MIQP port from qfit-3.0) and `src/qfit/qfit.py` (solver dispatch and BIC loop). A `--mode` flag selects between the two backends (see [Usage](#usage)).
 
@@ -30,9 +30,10 @@ Implementation details for map scaling, QUBO coefficient construction, penalty w
 
 If you use qFit-Quantum, please cite:
 
-> **Multiconformer Ligand Optimization with Quantum Annealing**  
+> **QUBO-Based Conformer Selection with Quantum-Classical Hybrid Optimization for Multiconformer Ligand Modeling**
+>
 > Jiyun Lee, Haeseong Kim, Junho Lee, Joonsuk Huh  
-> *Manuscript in preparation* (2026)
+> [arXiv:2610.29058v1](https://arxiv.org/abs/2610.29058v1) (2026)
 
 Please also cite the original qFit papers:
 
@@ -205,7 +206,7 @@ The structure-factor file for 7L0K can be downloaded from RCSB; see [`example/RE
 For cryo-EM maps, use the `-em_lig` flag to reduce overfitting risk. Resolution must also be provided:
 
 ```bash
-qfit_ligand [MAP_FILE] [PDB_FILE] [SELECTION] -sm [SMILES] -r [RESOLUTION] -em_lig
+qfit_ligand [MAP_FILE] [PDB_FILE] [SELECTION] -sm [SMILES] -r [RESOLUTION] -em_lig --mode quantum
 ```
 
 Example (PDB: 8P78, map: EMD-17521):
@@ -213,7 +214,7 @@ Example (PDB: 8P78, map: EMD-17521):
 ```bash
 qfit_ligand emd_17521.map \
   example/qfit_cryoem_example/8P78.pdb J,401 \
-  -sm 'CCc1cnn2c1nc(cc2NCc3ccc[n+](c3)O)N4CCCC[C@H]4CCO' -r 1.9 -em_lig
+  -sm 'CCc1cnn2c1nc(cc2NCc3ccc[n+](c3)O)N4CCCC[C@H]4CCO' -r 1.9 -em_lig --mode quantum
 ```
 
 The cryo-EM map can be downloaded from [EMDB (EMD-17521)](https://www.ebi.ac.uk/emdb/EMD-17521).

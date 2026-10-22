@@ -43,3 +43,7 @@ cryo-em*/
 
 # macOS Finder metadata
 .DS_Store
+
+# Explicitly retain paper provenance, including reported tables.
+!benchmarks/paper-v1/*.csv
+!benchmarks/paper-v1/*.json

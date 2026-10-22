@@ -1,6 +1,7 @@
 """Use EDIA to assess quality of model fitness to electron density."""
 
 import argparse
+import json
 import logging
 import os
 #import time
@@ -397,44 +398,32 @@ class _BaseEDIA:
             ediasum[residue.altloc[ind]] += (edia[ind] + 0.1) ** (-2)
             length[residue.altloc[ind]] += 1
 
-        EDIAm_Comb = 0.0
-        for key in ediasum:
-            if length[key] > 0:
-                if key != "" and "" in ediasum:
-                    ediasum[key] += ediasum[""]
-                    length[key] += length[""]
-                EDIAm = (ediasum[key] / length[key]) ** (-0.5) - 0.1
-                OPIA = self.calc_opia_residue(residue, edia, key)
-                if key != "":
-                    EDIAm_Comb += occupancy[key] * EDIAm
-                    print(
-                        "{0} {1} {2:.2f} {3:.2f} {4:.2f}".format(
-                            residue.resi[0], key, occupancy[key], EDIAm, OPIA
-                        )
-                    )
-        try:
-            print(
-                "{0} Comb {1:.2f} {2:.2f} {3:.2f}".format(
-                    residue.resi[0],
-                    sum(occupancy.values()) - occupancy[""],
-                    EDIAm_Comb,
-                    OPIA,
-                )
-            )
-        except Exception:
-            print(
-                "{0} Comb {1:.2f} {2:.2f} {3:.2f}".format(
-                    residue.resi[0], sum(occupancy.values()), EDIAm_Comb, OPIA
-                )
-            )
-        if "" in ediasum and len(list(set(ediasum.keys()))) == 1:
-            if length[""] > 0:
-                key = ""
-                EDIAm = (ediasum[key] / length[key]) ** (-0.5) - 0.1
-                OPIA = self.calc_opia_residue(residue, edia, "")
-                print("{0} A 1.0 {2:.2f} {3:.2f}".format(residue.resi[0], EDIAm, OPIA))
-
-        return EDIAm, OPIA
+        if not ediasum:
+            raise ValueError("EDIA selection contains no non-hydrogen atoms")
+        conformers = [key for key in ediasum if key != ""] or [""]
+        results = []
+        for key in conformers:
+            total, count = ediasum[key], length[key]
+            if key and "" in ediasum:
+                total += ediasum[""]
+                count += length[""]
+            score = (total / count) ** (-0.5) - 0.1
+            opia = self.calc_opia_residue(residue, edia, key)
+            results.append({"altloc": key, "occupancy": float(occupancy[key]),
+                            "EDIAm": float(score), "OPIA": float(opia)})
+        combined = sum(item["occupancy"] * item["EDIAm"] for item in results)
+        combined_opia = sum(item["occupancy"] * item["OPIA"] for item in results)
+        record = {"chain": str(residue.chain[0]), "residue": int(residue.resi[0]),
+                  "conformers": results, "occupancy_sum": sum(item["occupancy"] for item in results),
+                  "EDIAm_occupancy_weighted": combined,
+                  "aggregation": "sum of refined occupancy times conformer EDIAm; no occupancy renormalization"}
+        if not hasattr(self, "residue_results"):
+            self.residue_results = []
+        self.residue_results.append(record)
+        for item in results:
+            print(f"{residue.resi[0]} {item['altloc'] or '.'} {item['occupancy']:.6f} {item['EDIAm']:.6f} {item['OPIA']:.6f}")
+        print(f"{residue.resi[0]} Comb {record['occupancy_sum']:.6f} {combined:.6f} {combined_opia:.6f}")
+        return combined, combined_opia
 
     def calc_opia_residue(self, residue, edia, key):
         altloc = [x for i, x in enumerate(residue.altloc) if x == key or x == ""]
@@ -529,6 +518,7 @@ def parse_args():
         metavar="<dir>",
         help="Directory to store results.",
     )
+    p.add_argument("--json", dest="json_output", help="Write full-precision residue scores to a new JSON file.")
     p.add_argument("-v", "--verbose", action="store_true", help="Be verbose.")
 
     return p.parse_args()
@@ -540,17 +530,15 @@ def main():
     #time0 = time.time()  # Useful variable for profiling run times.
     # Read structure in:
     structure = Structure.fromfile(args.structure)
-    # This line would ensure that we only select the '' altlocs or the 'A' altlocs.
-    structure = structure.extract("altloc", ("", "A", "B", "C", "D", "E"))
-
+    # Keep every alternate conformer, including labels beyond E.
     if args.selection is not None:
-        chainid, resi = args.selection.split(",")
-        # Select all residue conformers
-        chain = structure[chainid]
-        for res in chain:
-            if res.resi[0] == int(resi):
-                residue = res
-                break
+        chainid, resid = args.selection.split(",", 1)
+        resi, _, icode = resid.partition(":")
+        residue = structure.extract("chain", chainid).extract("resi", int(resi))
+        if icode:
+            residue = residue.extract("icode", icode)
+        if not len(residue.coor):
+            raise ValueError(f"Residue selection not found: {args.selection}")
     # Prepare X-ray map
     xmap = XMap.fromfile(args.xmap)
 
@@ -562,3 +550,9 @@ def main():
     else:
         edia = ediaResidue(residue, structure, xmap, options)
     edia()
+    if args.json_output:
+        encoded = json.dumps({"map": os.path.abspath(args.xmap), "structure": os.path.abspath(args.structure),
+                              "resolution": args.resolution, "selection": args.selection,
+                              "results": getattr(edia, "residue_results", [])}, indent=2, allow_nan=False)
+        with open(args.json_output, "x") as handle:
+            handle.write(encoded)

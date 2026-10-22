@@ -1,4 +1,5 @@
 #!/bin/bash
+set -euo pipefail
 # This script works with Phenix version 1.21.2.
 
 qfit_usage() {
@@ -12,7 +13,7 @@ qfit_usage() {
 
 #___________________________SOURCE__________________________________
 # Check that Phenix is loaded
-if [ -z "${PHENIX}" ]; then
+if [ -z "${PHENIX:-}" ]; then
   echo >&2 "I require PHENIX but it's not loaded.";
   echo >&2 "Please \`source phenix_env.sh\` from where it is installed.";
   exit 1;
@@ -31,13 +32,14 @@ command -v remove_duplicates >/dev/null 2>&1 || {
 # Initialize variables
 BDC_value=""
 mapfile=""
-multiconf="multiconformer_ligand_bound_with_protein.pdb"
-multiconf_lig="multiconformer_ligand_only.pdb"
+multiconf=""
+multiconf_lig=""
 
 # Parse the positional arguments and optional --BDC flag
 while [[ $# -gt 0 ]]; do
   case $1 in
     --BDC)
+      [[ $# -ge 2 ]] || qfit_usage
       BDC_value=$2
       shift 2
       ;;
@@ -50,6 +52,8 @@ while [[ $# -gt 0 ]]; do
         multiconf=$1
       elif [[ -z "$multiconf_lig" ]]; then
         multiconf_lig=$1
+      else
+        qfit_usage
       fi
       shift
       ;;
@@ -58,6 +62,9 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+multiconf=${multiconf:-multiconformer_ligand_bound_with_protein.pdb}
+multiconf_lig=${multiconf_lig:-multiconformer_ligand_only.pdb}
 
 # Display relevant file information
 echo "mapfile              : ${mapfile} $([[ -f ${mapfile} ]] || echo '[NOT FOUND]')";
@@ -103,7 +110,7 @@ echo "${resrange}"
 res=`echo "${resrange}" | cut -d " " -f 4 | cut -c 1-5`
 res1000=`echo $res | awk '{tot = $1*1000}{print tot }'`
 
-if (( $res1000 < 1550 )); then
+if awk "BEGIN {exit !($res1000 < 1550)}"; then
   adp='adp.individual.anisotropic="not (water or element H)"'
 else
   adp='adp.individual.isotropic=all'
@@ -143,26 +150,27 @@ fi
 
 #_____________________________DETERMINE R FREE FLAGS______________________________
 gen_Rfree=True
+rfree_label=""
 rfreetypes="FREE R-free-flags"
 for field in ${rfreetypes}; do
   if grep -F -q -w $field <<< "${mtzmetadata}"; then
     gen_Rfree=False;
+    rfree_label=$field
     echo "Rfree column: ${field}";
     echo "refinement.input.xray_data.r_free_flags.label=${field}" >> ${pdb_name}_refine.params
     break
   fi
 done
+if [[ -z "${rfree_label}" ]]; then
+  echo "No R-free flags found. Prepare reflections with a recorded free set first." >&2
+  exit 1
+fi
 echo "refinement.input.xray_data.r_free_flags.generate=${gen_Rfree}" >> ${pdb_name}_refine.params
 
 #__________________________________REMOVE DUPLICATE HET ATOMS__________________________________
 remove_duplicates "${multiconf}"
 
-#__________________________________NORMALIZE OCCUPANCIES________________________________________
-echo "Normalizing occupancies, before refinement "
-
-redistribute_cull_low_occupancies -occ 0.09 "${multiconf}.fixed"
-mv -v "${multiconf}.f_norm.pdb" "${multiconf}.fixed"
-
+# Paper-style cleanup: no occupancy redistribution before refinement.
 
 #________________________________REMOVE TRAILING HYDROGENS___________________________________
 phenix.pdbtools remove="element H" "${multiconf}.fixed"
@@ -175,11 +183,12 @@ phenix.ready_set hydrogens=false \
 
 # If ready_set doesn't generate a ligand cif file, use elbow
 if [ ! -f "${multiconf}.f_modified.ligands.cif" ]; then
-  phenix.elbow multiconformer_ligand_only.pdb --output ${multiconf}.f_modified.ligands
+  phenix.elbow "${multiconf_lig}" --output ${multiconf}.f_modified.ligands
 fi
 
 if [ ! -f "${multiconf}.f_modified.ligands.cif" ]; then
-  echo "Ligand CIF generation failed"
+  echo "Ligand CIF generation failed" >&2
+  exit 1
 fi
 
 #__________________________________FINAL REFINEMENT__________________________________
@@ -197,66 +206,41 @@ echo "refinement.main.ordered_solvent=True"      >> ${pdb_name}_refine.params
 echo "refinement.target_weights.optimize_xyz_weight=true"  >> ${pdb_name}_refine.params
 echo "refinement.target_weights.optimize_adp_weight=true"  >> ${pdb_name}_refine.params
 
-echo "refinement.input.monomers.file_name='${multiconf}.f_modified.ligands.cif'" >> ${pdb_name}_refine.params
-
-phenix.refine  "${multiconf}.f_modified.pdb" \
-               "${pdb_name}.mtz" \
-               "refine.strategy=*individual_sites *individual_adp *occupancies" \
-               "output.prefix=${pdb_name}" \
-               "output.serial=2" \
-               "refinement.main.number_of_macro_cycles=5" \
-               "refinement.main.nqh_flips=True" \
-               "xray_data.r_free_flags.generate=True" \
-               "refinement.refine.${adp}" \
-               "refinement.hydrogens.refine=riding" \
-               "refinement.main.ordered_solvent=True" \
-               "refinement.target_weights.optimize_xyz_weight=true" \
-               "refinement.target_weights.optimize_adp_weight=true" \
-               "refinement.input.monomers.file_name='${multiconf}.f_modified.ligands.cif'" \
-                --overwrite
-
-#________________________________CHECK FOR REDUCE ERRORS______________________________
-
-if [ -f "reduce_failure.pdb" ]; then
-  echo "refinement.refine.strategy=*individual_sites *individual_adp *occupancies"  > ${pdb_name}_final_refine_noreduce.params
-  echo "output.prefix=${pdb_name}"      >> ${pdb_name}_final_refine_noreduce.params
-  echo "output.serial=2"                >> ${pdb_name}_final_refine_noreduce.params
-  echo "refinement.main.number_of_macro_cycles=5"  >> ${pdb_name}_final_refine_noreduce.params
-  echo "refinement.main.nqh_flips=False"           >> ${pdb_name}_final_refine_noreduce.params
-  echo "refinement.refine.${adp}"                  >> ${pdb_name}_final_refine_noreduce.params
-  echo "refinement.output.write_maps=False"        >> ${pdb_name}_final_refine_noreduce.params
-  echo "refinement.hydrogens.refine=riding"        >> ${pdb_name}_final_refine_noreduce.params
-  echo "refinement.main.ordered_solvent=True"      >> ${pdb_name}_final_refine_noreduce.params
-  echo "refinement.target_weights.optimize_xyz_weight=true"  >> ${pdb_name}_final_refine_noreduce.params
-  echo "refinement.target_weights.optimize_adp_weight=true"  >> ${pdb_name}_final_refine_noreduce.params
-  echo "refinement.input.monomers.file_name='${multiconf}.f_modified.ligands.cif'" >> ${pdb_name}_final_refine_noreduce.params
-
-
-phenix.refine  "${multiconf}.f_modified.pdb" \
-               "${pdb_name}.mtz" \
-               "refine.strategy=*individual_sites *individual_adp *occupancies" \
-               "output.prefix=${pdb_name}" \
-               "output.serial=2" \
-               "refinement.main.number_of_macro_cycles=5" \
-               "refinement.main.nqh_flips=False" \
-               "xray_data.r_free_flags.generate=True" \
-               "refinement.refine.${adp}" \
-               "refinement.hydrogens.refine=riding" \
-               "refinement.main.ordered_solvent=True" \
-               "refinement.target_weights.optimize_xyz_weight=true" \
-               "refinement.target_weights.optimize_adp_weight=true" \
-               "refinement.input.monomers.file_name='${multiconf}.f_modified.ligands.cif'" \
-               "refinement.input.xray_data.labels=${xray_data_labels}" \
-               --overwrite
-
+# Phenix 2.x uses DataManager for reflection selection; 1.x uses input.xray_data.
+phenix.refine --show-defaults > "${pdb_name}_phenix_defaults.phil"
+if grep -q '^data_manager {' "${pdb_name}_phenix_defaults.phil"; then
+  python - "${pdb_name}_refine.params" "${mapfile}" "${xray_data_labels}" "${rfree_label}" "${gen_Rfree}" <<'PY_PARAMS'
+import sys
+from pathlib import Path
+p, mtz, labels, free, generate = sys.argv[1:]
+path = Path(p)
+text = ''.join(line for line in path.read_text().splitlines(keepends=True) if not line.startswith('refinement.input.'))
+text += f'data_manager.miller_array {{\n file = "{mtz}"\n'
+text += f' user_selected_labels = "{labels}"\n'
+if free:
+    text += f' user_selected_labels = "{free}"\n'
+if generate != 'False':
+    raise SystemExit('No R-free flags found. Prepare a reflection file with a recorded free set before refinement.')
+text += '}\n'
+path.write_text(text)
+PY_PARAMS
 fi
 
-#______________________________REMOVE AND REDISTRIBUTE LOW OCC_____________________
-redistribute_cull_low_occupancies -occ 0.09 "${pdb_name}_002.pdb"
-mv -v "${pdb_name}_002_norm.pdb" "${pdb_name}_002.pdb"
+# Use the detected observation/free-flag labels and refuse stale outputs.
+for suffix in pdb mtz log; do
+  if [[ -e "${pdb_name}_002.${suffix}" ]]; then
+    echo "Refusing existing output ${pdb_name}_002.${suffix}; use a fresh directory." >&2
+    exit 1
+  fi
+done
+phenix.refine "${multiconf}.f_modified.pdb" "${pdb_name}.mtz" "${multiconf}.f_modified.ligands.cif" "${pdb_name}_refine.params"
+for suffix in pdb mtz log; do
+  [[ -s "${pdb_name}_002.${suffix}" ]] || { echo "Missing refinement output: $suffix" >&2; exit 1; }
+done
+python "$(dirname "$0")/cull_low_occupancy.py" "${pdb_name}_002.pdb" "${pdb_name}_002_cleaned.pdb"
 
 #__________________________________NAME FINAL FILES__________________________________
-cp -v "${pdb_name}_002.pdb" "${pdb_name}_qFit_ligand.pdb"
+cp -v "${pdb_name}_002_cleaned.pdb" "${pdb_name}_qFit_ligand.pdb"
 cp -v "${pdb_name}_002.mtz" "${pdb_name}_qFit_ligand.mtz"
 cp -v "${pdb_name}_002.log" "${pdb_name}_qFit_ligand.log"
 

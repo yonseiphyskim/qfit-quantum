@@ -276,6 +276,16 @@ class CVXPYSolver(QPSolver, QUBOSolver, MIQPSolver):
         # which matches the `_ligand_cardinality` setting in QFitOptions.
         if cardinality is None:
             cardinality = 3
+        if not isinstance(K, (int, np.integer)) or K <= 0:
+            raise ValueError("K must be a positive integer")
+        if not np.isfinite(Delta) or Delta <= 0:
+            raise ValueError("Delta must be positive and finite")
+        if not np.isfinite(tmin) or not 0 <= tmin <= 1:
+            raise ValueError("threshold must be between zero and one")
+        if not np.isfinite(cardinality) or cardinality != int(cardinality) or cardinality < 0:
+            raise ValueError("cardinality must be a nonnegative integer or None")
+        if any(not np.isfinite(v) or v < 0 for v in (lam0, lam1, lam2, lam3)):
+            raise ValueError("penalty weights must be finite and nonnegative")
         # ------------------------------------------------------------
         # Prepare data
         # ------------------------------------------------------------

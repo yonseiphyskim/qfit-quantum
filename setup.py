@@ -97,6 +97,8 @@ def main():
             "scripts/post/split_multiconformer_ligand.py",
             "scripts/post/compare_rscc_voxel.py",
             "scripts/post/compare_edia.py",
+            "scripts/post/cull_low_occupancy.py",
+            "scripts/post/evaluate_ligand_pair.py",
             "scripts/post/create_restraints_file.py",
             "scripts/post/compare_rotamer_altlocs.py",
             "scripts/post/model_comparison_scripts.sh",

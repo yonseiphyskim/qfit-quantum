@@ -226,7 +226,11 @@ class Validator:
         ideal = self.gaussian_weights(offsets, sigma=w_sigma)
 
         # Sample map using ONLY xmap.interpolate
-        pos = atom.coor  # Cartesian Å, shape (3,)
+        pos = np.asarray(atom.coor, dtype=float)
+        if pos.shape == (1, 3):
+            pos = pos[0]
+        if pos.shape != (3,):
+            raise ValueError("edia_like_for_atom requires exactly one atom, not a residue")
         vals = np.empty(len(offsets), dtype=np.float64)
         for i, off in enumerate(offsets):
             vals[i] = float(self.xmap.interpolate(pos + off))

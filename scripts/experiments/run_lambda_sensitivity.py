@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run qFit-Quantum QUBO penalty-weight sensitivity on selected ligand cases.
 
+This is an optional new experiment, not evidence of a sweep in paper v1.
 This script intentionally stops at qfit_ligand output. It does not run Phenix
 refinement, RSCC, or EDIAm post-processing. For each (PDB, lambda), qfit_ligand
 is executed in an isolated output directory and the ligand-only PDB occupancy
@@ -20,9 +21,9 @@ from pathlib import Path
 
 DEFAULT_PDBS = ["5DPX", "7GRX", "4YWR", "4G95", "2ABS", "5NT0"]
 DEFAULT_LAMBDAS = [1, 3, 10, 30, 100, 300]
-DEFAULT_BASE = Path("/Users/khs/Desktop/desktop/qfit-quantum")
-DEFAULT_QFIT_LIGAND = Path("/Users/khs/miniconda3/envs/qfit-quantum-test/bin/qfit_ligand")
-DEFAULT_SOURCE = Path("/Users/khs/qfit-quantum/src")
+DEFAULT_BASE = None
+DEFAULT_QFIT_LIGAND = Path("qfit_ligand")
+DEFAULT_SOURCE = Path(__file__).resolve().parents[2] / "src"
 FIELDNAMES = [
     "PDB",
     "lambda",
@@ -41,7 +42,7 @@ FIELDNAMES = [
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base-dir", type=Path, default=DEFAULT_BASE)
+    parser.add_argument("--base-dir", type=Path, required=True)
     parser.add_argument("--qfit-ligand", type=Path, default=DEFAULT_QFIT_LIGAND)
     parser.add_argument("--source-dir", type=Path, default=DEFAULT_SOURCE)
     parser.add_argument("--output-dir", type=Path, default=None)
