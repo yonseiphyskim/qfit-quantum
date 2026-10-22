@@ -124,3 +124,27 @@ do not become another conformer, missing or extra altlocs are errors, and no
 minimum or silent renormalization is substituted. These inputs must come from
 the specified torsion-library method; the aggregator does not generate them.
 The original torsion-library executable/database remains unrecovered.
+
+## Validation status (2026-10-23)
+
+Candidate checkpoints preserve coordinates, B factors, density arrays and input
+context before selection. Saved solver responses can be replayed offline, and
+X-ray refinement can resume in a new attempt directory after interruption.
+Recovery tests include an interrupted real Phenix refinement and a successful
+retry; these establish recovery behavior, not reproduction of the paper tables.
+
+For cryo-EM ligand runs, use `-em_lig` to resolve Kmax=2 before checkpoint
+validation; `-em` alone selects electron scattering without that ligand preset.
+Paired cryo-EM evaluation requires `--em` for electron-scattering map scaling
+and RSCC. This flag does not introduce an independently validated cryo-EM EDIA
+model. The cryo-EM refinement wrapper preserves Phenix occupancies, runs five
+cycles and fails explicitly when refinement fails or expected outputs are absent.
+
+Fresh end-to-end checks of the main-text cases 7L0K and 8P78 are in progress.
+Both candidate generation and selection have completed; final paired evaluation
+is pending. A preliminary 8P78 run using historical Kmax=3 failed during Phenix
+minimization and is excluded from the paper-protocol comparison. The corrected
+Kmax=2 run is tracked separately. The current environment uses Phenix 2.1-6048,
+whereas the paper used 1.21.2-5419. A single heuristic selection per case cannot
+establish stochastic variability, and these checks do not reproduce all 83
+benchmark entries or the unavailable torsion-library strain calculation.

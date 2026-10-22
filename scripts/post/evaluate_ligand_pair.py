@@ -58,17 +58,17 @@ def occupancy_weighted_strain(ligand, energies):
             'aggregation': 'sum of refined occupancy times conformer strain; no renormalization'}
 
 
-def evaluate(mapfile, classical, quantum, selection, label='2FOFCWT,PH2FOFCWT', edia=False, resolution=None, ignore_anisou=False):
+def evaluate(mapfile, classical, quantum, selection, label='2FOFCWT,PH2FOFCWT', edia=False, resolution=None, ignore_anisou=False, em=False):
     structures = [read_structure(p, ignore_anisou) for p in (classical, quantum)]
     ligands = [select_ligand(s, selection) for s in structures]
     if set(ligands[0].resn) != set(ligands[1].resn):
         raise ValueError('Ligand identities differ')
     footprint = ligands[0].combine(ligands[1])
     xmap = XMap.fromfile(str(mapfile), label=label).canonical_unit_cell()
-    MapScaler(xmap).scale(footprint, radius=1.5)
+    MapScaler(xmap, em=em).scale(footprint, radius=1.5)
     local_map = xmap.extract(footprint.coor, padding=8)
-    validator = Validator(local_map, local_map.resolution, '.')
-    result = {'selection': selection, 'labels': label, 'ignore_anisou': ignore_anisou,
+    validator = Validator(local_map, local_map.resolution, '.', em=em)
+    result = {'map_modality': 'cryo-EM' if em else 'X-ray', 'selection': selection, 'labels': label, 'ignore_anisou': ignore_anisou,
               'method': 'one common map, jointly scaled and extracted; both union and individual ligand masks recorded',
               'inputs': {key: {'path': str(Path(p).resolve()), 'sha256': hashlib.sha256(Path(p).read_bytes()).hexdigest()} for key,p in [('map',mapfile),('classical',classical),('quantum',quantum)]}}
     for name, structure, ligand in zip(['classical','quantum'], structures, ligands):
@@ -102,6 +102,7 @@ def main():
         parser.add_argument('--'+arg,required=True)
     parser.add_argument('--label',default='2FOFCWT,PH2FOFCWT')
     parser.add_argument('--edia',action='store_true')
+    parser.add_argument('--em', action='store_true', help='Use electron scattering for map scaling and RSCC')
     parser.add_argument('--ignore-anisou',action='store_true',help='Explicit isotropic derivative for legacy PDBs; preserve original files and atom records')
     parser.add_argument('--resolution',type=float)
     parser.add_argument('--classical-strain-json')
@@ -111,7 +112,7 @@ def main():
         parser.error('Provide per-conformer strain inputs for both models')
     if Path(args.output).exists():
         parser.error('Output already exists; choose a new path')
-    result=evaluate(args.map,args.classical,args.quantum,args.selection,args.label,args.edia,args.resolution,args.ignore_anisou)
+    result=evaluate(args.map,args.classical,args.quantum,args.selection,args.label,args.edia,args.resolution,args.ignore_anisou,args.em)
     if args.classical_strain_json:
         for name, model, source in [('classical',args.classical,args.classical_strain_json),
                                     ('quantum',args.quantum,args.quantum_strain_json)]:

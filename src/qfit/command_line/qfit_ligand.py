@@ -40,6 +40,9 @@ def _apply_mode(args, options):
     Advanced users can still override --qp-solver / --qubo-solver directly.
     """
     mode = getattr(args, "mode", "classical")
+    # Resolve this before checkpoint restore as well as fresh candidate generation.
+    if getattr(options, "cryo_em_ligand", False):
+        options._ligand_cardinality = 2
 
     default_qp   = next(iter(available_qp_solvers.keys()))
     default_qubo = next(iter(available_qubo_solvers.keys()))

@@ -95,3 +95,14 @@ def test_clash_filter_keeps_matching_occupancies_and_b_factors():
     assert np.array_equal(qfit._occupancies, [.2, .4])
     assert np.array_equal(qfit._bs, [[11.], [33.]])
     assert np.array_equal(qfit._coor_set, [[[1., 0., 0.]], [[3., 0., 0.]]])
+
+
+def test_cryo_cardinality_is_resolved_before_checkpoint_restore():
+    from qfit.command_line.qfit_ligand import _apply_mode
+    from qfit.qfit import QFitOptions
+    from qfit.solvers import available_qubo_solvers
+    options = QFitOptions()
+    options.cryo_em_ligand = True
+    args = SimpleNamespace(mode='quantum', qubo_solver=next(iter(available_qubo_solvers)))
+    _apply_mode(args, options)
+    assert options._ligand_cardinality == 2
