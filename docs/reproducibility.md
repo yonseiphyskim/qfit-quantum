@@ -95,3 +95,7 @@ validity of the paper's old statistical conclusions.
 Legacy protein functionality and test fixtures are retained for regression
 coverage. Experimental penalty sweeps require explicit input paths and are not
 claimed as experiments performed for paper v1. Upstream licenses are preserved.
+
+Ligand EDIA evaluation extracts a periodic local map with 12 Å padding and retains
+the full-map mean and standard deviation. This supports ligand coordinates outside
+the canonical unit cell without indexing or wrapping the density grid incorrectly.

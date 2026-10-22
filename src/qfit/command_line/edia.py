@@ -548,7 +548,10 @@ def main():
     if args.selection is None:
         edia = ediaProtein(structure, xmap, options)
     else:
-        edia = ediaResidue(residue, structure, xmap, options)
+        global_mean, global_sigma = float(xmap.array.mean()), float(xmap.array.std())
+        local_map = xmap.extract(residue.coor, padding=12)
+        edia = ediaResidue(residue, structure, local_map, options)
+        edia.mean, edia.sigma = global_mean, global_sigma
     edia()
     if args.json_output:
         encoded = json.dumps({"map": os.path.abspath(args.xmap), "structure": os.path.abspath(args.structure),

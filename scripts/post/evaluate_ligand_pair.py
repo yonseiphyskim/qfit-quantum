@@ -60,7 +60,13 @@ def evaluate(mapfile, classical, quantum, selection, label='2FOFCWT,PH2FOFCWT', 
                 raise ValueError('Explicit --resolution is required for EDIA')
             from qfit.command_line.edia import ediaOptions, ediaResidue
             options=ediaOptions(); options.resolution=resolution
-            engine=ediaResidue(ligand,structure,xmap,options)
+            # Use an unwrapped local map around the ligand so coordinates outside
+            # the canonical unit cell never index the full grid incorrectly.
+            # Keep global-map normalization, independent of crop size.
+            edia_map=xmap.extract(footprint.coor,padding=12)
+            engine=ediaResidue(ligand,structure,edia_map,options)
+            engine.mean=float(xmap.array.mean()); engine.sigma=float(xmap.array.std())
+            result['ediam_map_strategy']='local periodic extraction, 12 A padding, full-map mean/std'
             engine()
             result[name]['EDIA'] = engine.residue_results
     result['delta_RSCC_common_mask'] = result['quantum']['RSCC_common_mask']-result['classical']['RSCC_common_mask']
