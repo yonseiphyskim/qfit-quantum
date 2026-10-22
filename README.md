@@ -16,9 +16,7 @@ qFit-Quantum replaces only the final discrete-selection stage with a **QP → QU
 
 2. **Hybrid quantum–classical optimization.** The QP stage is solved classically with [CVXPY](https://www.cvxpy.org); only the final discrete selection is delegated to D-Wave's [LeapHybridSampler](https://docs.dwavesys.com/docs/latest/c_solver_parameters.html), which combines classical decomposition with quantum-annealing subroutines.
 
-3. **Paired benchmark.** The published runs generated candidate pools independently and did not use ligand BIC selection. The comparison changes formulation, occupancy discretization, and solver together; it does not isolate a quantum speedup. Current code implements the paper's printed squared penalties with ten 0.1 cardinality slack bits (31N+20 variables). It is distinct from the recovered historical implementation. See [reproducibility](docs/reproducibility.md).
-
-**Reproducibility status (2026-10-22).** The archived 83-entry table reproduces the published counts, but a source-data audit identified incompatible RSCC aggregation (classical whole-structure means versus quantum ligand values), an EDIA-like/EDIAm mismatch, and strain aggregation inconsistencies. The historical cardinality coefficients also differ from the printed penalty equation. Published directional counts are not validated like-for-like ligand comparisons. Historical evidence is preserved separately from corrected code and new evaluations; see [the audit and version policy](docs/reproducibility.md).
+3. **Paired benchmark.** The published runs generated candidate pools independently and did not use ligand BIC selection. The comparison changes formulation, occupancy discretization, and solver together; it does not isolate a quantum speedup. Current code implements squared penalties with ten 0.1 cardinality slack bits (31N+20 variables). See [formulation and version details](docs/reproducibility.md).
 
 Key code changes are localized to `src/qfit/solvers.py` (QUBO coefficient assembly, D-Wave integration, MIQP port from qfit-3.0) and `src/qfit/qfit.py` (solver dispatch and BIC loop). A `--mode` flag selects between the two backends (see [Usage](#usage)).
 
