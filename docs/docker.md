@@ -59,7 +59,16 @@ separately installed, appropriately licensed Phenix environment.
 `sh scripts/test_offline.sh` runs the core suite, numerical regressions, map
 I/O/scaling, installed entry points, a real 3NM0 ligand fixture, a synthetic
 ZXI fixture, and the quantum-mode pipeline with local simulated annealing.
-The latter verifies QUBO construction and pipeline I/O, **not a D-Wave or
+The suite also includes checkpoint replay, refinement retry, single-seed SA,
+occupancy rounding, common-mask evaluation and strain adapter tests.
+Strain chemistry tests require the optional dependencies below; without them
+pytest reports those tests as skipped.
+
+```bash
+python -m pip install -r scripts/strain/requirements.txt
+```
+
+The local simulated-annealing pipeline verifies QUBO construction and pipeline I/O, **not a D-Wave or
 QPU experiment**. SCIP and ECOS_BB are checked against a known MIQP optimum.
 
 Native testing after environment setup:
@@ -82,4 +91,4 @@ Never bake credentials into images or commit them. The legacy protein QUBO
 integration suite also requires this opt-in and is outside this repository's
 published ligand scope. Passing the offline suite does not establish live
 service availability, native Linux ARM64 support, or reproduction of all
-85 benchmark refinements.
+135 X-ray and 15 cryo-EM cases across all three methods.

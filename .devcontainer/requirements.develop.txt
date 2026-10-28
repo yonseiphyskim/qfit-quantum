@@ -8,6 +8,7 @@ ipython
 codecov
 hypothesis[numpy]
 pytest
+pytest-timeout
 pytest-cov
 pytest-mock
 

@@ -1,116 +1,76 @@
-#!/usr/bin/env python
-
-"""
-This script processes a multiconformer protein-ligand or ligand-only PDB file and generates individual PDB files for each ligand conformer present.
-
-INPUT: 
-- PDB structure file 
-- Ligand chain and residue number 
-- Output file name 
-
-OUTPUT: 
-- Separate PDB files for each ligand conformer in the provided structure.
-
-EXAMPLE USAGE:
-split_multiconformer_ligand.py 5C40.pdb --residue A,401 --output_name deposited
-
-Outputs: deposited_ligand_A.pdb and deposited_ligand_B.pdb
-
-"""
-
-import numpy as np
-import pandas as pd
+#!/usr/bin/env python3
+"""Split a selected PDB ligand into conformers, preserving atom records and occupancies."""
 import argparse
-import os
-from qfit.structure import Structure
-from qfit.structure.ligand import _Ligand
+from pathlib import Path
 
 
-def parse_args():
-    p = argparse.ArgumentParser()
-    p.add_argument("structure", type=str, help="PDB-file containing structure.")
-    p.add_argument(
-        "--residue", type=str, help="Chain_ID, Residue_ID for RSCC to be calculated on"
-    )
-    p.add_argument(
-        "-d",
-        "--directory",
-        default=".",
-        metavar="<dir>",
-        type=os.path.abspath,
-        help="Directory to store results",
-    )
-    p.add_argument(
-        "--output_name",
-        type=str,
-        required=True,
-        help="This will affect the output file naming.",
-    )
+def split_ligand(source, selection, output_name, directory='.'):
+    """Clear altloc labels only; include shared atoms in every conformer.
 
-    args = p.parse_args()
-    return args
+    Coordinates, occupancies (including shared-atom occupancies), B factors and
+    matching ANISOU records are retained. No alignment or normalization occurs.
+    """
+    source, directory = Path(source), Path(directory)
+    if not output_name or Path(output_name).name != output_name or output_name in {'.', '..'}:
+        raise ValueError('output_name must be a filename prefix, not a path')
+    chain, residue = selection.split(',', 1)
+    number, _, icode = residue.partition(':')
+    number = int(number)
+    if len(chain) > 1 or len(icode) > 1:
+        raise ValueError('Use PDB selection CHAIN,RESIDUE[:ICODE]')
+    lines = source.read_text().splitlines(keepends=True)
+    if sum(line.startswith('MODEL ') for line in lines) > 1:
+        raise ValueError('Provide a single-model PDB')
+    atoms = [line for line in lines if line.startswith(('ATOM  ', 'HETATM'))
+             and line[21:22].strip() == chain and int(line[22:26]) == number
+             and line[26:27].strip() == icode]
+    if not atoms:
+        raise ValueError(f'Empty ligand selection: {selection}')
+    if len({line[17:20] for line in atoms}) != 1:
+        raise ValueError('Selection contains different residue names')
+    labels = sorted({line[16:17].strip() for line in atoms} - {''}) or ['']
+    headers = [line for line in lines if line.startswith(('CRYST1', 'SCALE1', 'SCALE2', 'SCALE3'))]
+    plans = []
+    for alt in labels:
+        chosen = [line for line in atoms if line[16:17].strip() in {'', alt}]
+        if len({line[12:16] for line in chosen}) != len(chosen):
+            raise ValueError(f'Duplicate atom names in conformer {alt or "blank"}')
+        atom_keys = {line[6:27] for line in chosen}
+        records = [line for line in lines
+                   if line.startswith(('ATOM  ', 'HETATM', 'ANISOU')) and line[6:27] in atom_keys]
+        content = ''.join(headers + [line[:16] + ' ' + line[17:] for line in records])
+        if not content.endswith('\n'):
+            content += '\n'
+        destination = directory / f'{output_name}_ligand_{alt or "A"}.pdb'
+        plans.append((destination, content + 'END\n'))
+    # Preflight all outputs so a collision cannot leave a partially split ligand.
+    for destination, _ in plans:
+        if destination.exists():
+            raise FileExistsError(destination)
+    directory.mkdir(parents=True, exist_ok=True)
+    created = []
+    try:
+        for destination, content in plans:
+            with destination.open('x') as handle:
+                created.append(destination)
+                handle.write(content)
+    except Exception:
+        for destination in created:
+            destination.unlink()
+        raise
+    return [destination for destination, _ in plans]
 
 
-args = parse_args()
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('structure', help='Single-model PDB file')
+    parser.add_argument('--residue', required=True, help='CHAIN,RESIDUE[:ICODE]')
+    parser.add_argument('--output_name', required=True, help='Output filename prefix')
+    parser.add_argument('-d', '--directory', default='.', help='Output directory')
+    args = parser.parse_args()
+    for path in split_ligand(args.structure, args.residue, args.output_name, args.directory):
+        print(path)
 
-# Load structure and prepare it
-structure = Structure.fromfile(args.structure)
-chainid, resi = args.residue.split(",")
 
-# Extract the ligand and altlocs
-structure_ligand = structure.extract(f"resi {resi} and chain {chainid}")
-altlocs = sorted(set(structure_ligand.altloc) - {""})
-
-# Handle the case where there are no alternate locations
-if not altlocs:
-    altlocs = [""]  # This will handle the default case
-
-# Extract the common part of the ligand (without alternate locations)
-common_structure = structure_ligand.extract("altloc ''")
-
-# Loop over each altloc
-for altloc in altlocs:
-    # Extract the structure for the current altloc
-    if altloc:
-        # structure_altloc = structure_ligand.extract(f"altloc {altloc}")
-        alt_structure = structure_ligand.extract(f"altloc {altloc}")
-
-        occupancies = alt_structure.q
-        print(occupancies)
-        # Combine with common structure
-        structure_altloc = common_structure.combine(alt_structure)
-
-        for atom, occupancy in zip(structure_altloc, occupancies):
-            atom.q = occupancy
-
-    else:
-        # structure_altloc = structure_ligand
-        structure_altloc = common_structure
-
-    # Prepare the ligand object
-    ligand = _Ligand(
-        structure_altloc.data,
-        structure_altloc._selection,
-        link_data=structure_altloc.link_data,
-    )
-    ligand.altloc = ""
-    # ligand.q = 1
-
-    # Create a file name for the current altloc
-    exte = ".pdb"
-    output_name_prefix = (
-        args.output_name
-    )  # Set the prefix to 'qfit' or 'depo' based on output_name
-
-    if altloc:
-        ligand_name = os.path.join(
-            args.directory, f"{output_name_prefix}_ligand_{altloc}{exte}"
-        )
-    else:
-        ligand_name = os.path.join(
-            args.directory, f"{output_name_prefix}_ligand_A{exte}"
-        )
-
-    # Save the file
-    print(f"saving: {ligand}")
-    ligand.tofile(ligand_name)
+if __name__ == '__main__':
+    main()

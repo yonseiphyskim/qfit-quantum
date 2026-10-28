@@ -1,40 +1,41 @@
 # Versions and reproduction workflow
 
-The recovered source at commit `a59b388` and the separately preserved `paper-v1`
-bundle provide historical code, reported tables, structures, maps and logs.
-Record the source revision and input hashes when evaluating or comparing runs.
-Current and archived implementations are versioned separately; solver coefficients
-and evaluation interfaces depend on the selected revision.
+Record the source revision, candidate checkpoint, input hashes, solver settings
+and actual Phenix version with every run. The current comparison comprises
+135 X-ray and 15 cryo-EM cases evaluated across classical, hybrid and single-seed SA.
 
-## Paired ligand evaluation
+## Three-model ligand evaluation
 
-Use the same common experimental map and explicit selection for both branches:
+Evaluate all three final models together against one common experimental map:
 
 ```bash
-python scripts/post/evaluate_ligand_pair.py \
+evaluate_ligand_models.py \
   --map composite_omit_map.mtz --label 2FOFCWT,PH2FOFCWT \
-  --classical classical_final.pdb --quantum quantum_final.pdb \
-  --selection A,1001 --ignore-anisou --output new_pair.json
+  --model classical=classical_final.pdb --model quantum=quantum_final.pdb \
+  --model sa=sa_final.pdb --selection A,1001 \
+  --edia --resolution 1.95 --output new_metrics.json
 ```
 
-The command records input hashes, selections, ligand atom counts and scores
-using a union ligand mask as well as each individual ligand mask. It refuses
-empty selections, ambiguous residue names, undefined scores and existing output
-paths. Scores are computed for the selected ligand.
+Use `--em` for cryo-EM. `RSCC_common_mask` uses the union of all three selected
+ligands and is the primary score. Individual-mask RSCC is retained as an auxiliary.
+The command records input hashes, selection, atom counts and modality and refuses
+undefined scores or existing output files. For two-model work, supplying two models
+uses their two-model union; those scores do not replace a three-model evaluation.
+
 For legacy PDBs with orphan ANISOU records, `--ignore-anisou` explicitly creates
-a temporary isotropic derivative while retaining every original atom record;
-the choice is recorded in JSON. Without that flag, malformed inputs fail.
+a temporary isotropic derivative while retaining original atom records. The choice
+is recorded in JSON. Without that flag, malformed inputs fail.
 
-`--edia --resolution 1.95` additionally uses qFit's atom-wise EDIA implementation
-and exports conformer and occupancy-weighted values. Shared atoms are included
-within each conformer; occupancy weights are not renormalized. All alternate
-labels are kept. `compare_edia.py` provides migration instructions for the standalone EDIA CLI.
-
-For standalone EDIA on a prepared CCP4 map:
+`--edia` uses qFit's atom-wise EDIA implementation and exports conformer and
+occupancy-weighted values. Shared atoms are included within each conformer;
+occupancy weights are not renormalized. Standalone atom-wise EDIA is available as:
 
 ```bash
 edia prepared_map.ccp4 1.95 final.pdb --selection A,1001 --json new_edia.json
 ```
+
+See [post-processing](../scripts/post/README.md) for multi-case calls, conformer
+extraction and the distinction between ligand evaluation and other utilities.
 
 ## Refinement
 
@@ -57,7 +58,7 @@ submissions remain opt-in.
 
 Legacy protein functionality and test fixtures are retained for regression
 coverage. Experimental penalty sweeps require explicit input paths and are not
-claimed as experiments performed for paper v1. Upstream licenses are preserved.
+part of the fixed-penalty benchmark. Upstream licenses are preserved.
 
 Ligand EDIA evaluation extracts a periodic local map with 12 Å padding and retains
 the full-map mean and standard deviation. This supports ligand coordinates outside

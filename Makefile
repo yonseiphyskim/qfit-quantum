@@ -1,3 +1,5 @@
+SHELL := /bin/bash
+
 # the pylint default behavior is to disable all warnings except the ones
 # explicitly listed here.  we should keep adding to this as we identify
 # things to fix from pylint-warn
@@ -10,15 +12,16 @@ install:
 	pip3 install .
 
 test-unit:
-	py.test --verbose -n 4 --durations=10 tests/unit/test_*.py
+	python -m pytest --verbose --durations=10 tests/unit/test_*.py
 
 test-int:
-	py.test --verbose -n 4 --durations=40 tests/test_*.py
+	python -m pytest --verbose --durations=40 tests/test_*.py
 
 test-int-quick:
-	py.test --verbose -n 4 --durations=20 -m "not slow" tests/test_*.py
+	python -m pytest --verbose --durations=20 -m "not slow" tests/test_*.py
 
-test: test-unit test-int
+test:
+	sh scripts/test_offline.sh
 
 pylint:
 	set -o pipefail && \

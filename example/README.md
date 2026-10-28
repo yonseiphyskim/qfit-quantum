@@ -7,7 +7,8 @@ type of input map (X-ray composite omit map vs. cryo-EM map).
 
 The three examples correspond to the case studies highlighted in the accompanying paper
 (Fig. 7 and Fig. 8). The deposited PDB coordinates are included in this repository;
-experimental maps must be downloaded separately from RCSB or EMDB as noted below.
+precomputed X-ray MTZ maps are included, while the cryo-EM map is downloaded
+from EMDB as noted below.
 
 > **Scope.** This repository is intentionally limited to ligand multiconformer modeling.
 > Full-protein modeling with `qfit_protein` is outside the scope of this repository and
@@ -24,14 +25,20 @@ experimental maps must be downloaded separately from RCSB or EMDB as noted below
 
 For each case, you will need:
 - The deposited PDB file (included in this repository).
-- The corresponding experimental map (downloaded from RCSB for X-ray, EMDB for cryo-EM).
+- The included X-ray map or a map generated from the RCSB structure factors;
+  download the cryo-EM map from EMDB.
 - The ligand SMILES (provided below).
+
+Run each method in a separate output directory. Independent CLI runs can generate
+different stochastic candidate pools; the paired benchmark instead reuses saved
+candidate arrays. These examples demonstrate input preparation and mode selection,
+not automatic reconstruction of the paired benchmark. Evaluate the three final
+models together with [evaluate_ligand_models.py](../scripts/post/README.md).
 
 ## 1. X-ray example — 7L0K (paper Fig. 7A)
 
-PDB 7L0K is one of the X-ray case studies featured in the paper, where QUBO-based
-selection retained the same number of refined conformers as MIQP while improving
-agreement with the deposited alternate ligand state.
+PDB 7L0K provides an X-ray ligand modeling example. The commands below demonstrate
+the CLI; the selected ensemble depends on the actual inputs and saved candidate pool.
 
 **Step 1. Download the structure factor file from RCSB:**
 
@@ -42,8 +49,7 @@ phenix.cif_as_mtz 7L0K-sf.cif --extend_flags
 ```
 
 **Step 2. Generate a composite omit map.** The composite omit map is the recommended
-input for X-ray ligand modeling because it reduces model bias. Run without
-bulk-solvent correction:
+input for X-ray ligand modeling because it reduces model bias:
 
 ```bash
 phenix.composite_omit_map 7L0K.pdb 7L0K-sf.mtz omit_type=refine
@@ -78,8 +84,7 @@ qfit_final_refine_ligand.sh 7L0K-sf.mtz
 
 ## 2. X-ray example — 2VWX (paper Fig. 7B)
 
-PDB 2VWX is the second X-ray case study, where QUBO-based selection retained an
-expanded ligand ensemble that mapped to both deposited alternate conformers.
+PDB 2VWX provides a second X-ray ligand modeling example.
 
 ```bash
 cd example/qfit_ligand_example

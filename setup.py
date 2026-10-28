@@ -45,7 +45,10 @@ def main():
         use_scm_version={"fallback_version": "0.0.0+archive"},
         author="Stephanie A. Wankowicz, Blake Riley, Jessica Flowers, Gydo C.P. van Zundert, Saulo H.P. de Oliveira, and Henry van den Bedem",
         author_email="stephanie@wankowiczlab.com",
-        project_urls={"Documentation": "https://github.com/ExcitedStates/qfit-3.0/"},
+        project_urls={
+            "Documentation": "https://github.com/yonseiphyskim/qfit-quantum#readme",
+            "Upstream qFit": "https://github.com/ExcitedStates/qfit-3.0/",
+        },
         package_dir=package_dir,
         packages=packages,
         package_data=package_data,
@@ -81,7 +84,6 @@ def main():
             "scripts/post/find_altlocs_near_ligand.py",
             "scripts/post/get_lig_chain_res.py",
             "scripts/post/qfit_RMSF.py",
-            "scripts/post/find_altlocs_near_ligand.py",
             "scripts/post/b_factor.py",
             "scripts/post/subset_structure_AH.py",
             "scripts/post/alpha_carbon_rmsd.py",
@@ -96,8 +98,6 @@ def main():
             "scripts/post/calc_rmsd.py",
             "scripts/post/get_smiles.py",
             "scripts/post/split_multiconformer_ligand.py",
-            "scripts/post/compare_rscc_voxel.py",
-            "scripts/post/compare_edia.py",
             "scripts/post/cull_low_occupancy.py",
             "scripts/post/evaluate_ligand_pair.py",
             "scripts/post/evaluate_ligand_models.py",
@@ -105,8 +105,6 @@ def main():
             "scripts/post/postprocess_cryoem_ligand.py",
             "scripts/post/create_restraints_file.py",
             "scripts/post/compare_rotamer_altlocs.py",
-            "scripts/post/model_comparison_scripts.sh",
-            "scripts/post/plot_modeling_comparison_metrics.py",
         ],
     )
 
