@@ -99,12 +99,11 @@ No alignment, occupancy normalization or geometry optimization is performed.
 Insertion codes use `CHAIN,RESIDUE:ICODE`. The command rejects duplicate atom names,
 multi-model PDBs, empty selections and output collisions.
 
-## Other upstream utilities
+## Available ligand tools
 
-The remaining protein, water, order-parameter and diagnostic utilities are
-independent upstream tools, not steps in the current ligand benchmark. For example,
-`calc_rmsd.py` compares coordinate arrays as supplied; it does not align proteins,
-match atom identities or perform ensemble matching. Its result is not the
-protein-aligned ligand reference RMSD. The full-protein refinement scripts are
-separate from the two ligand wrappers above. Their presence does not substitute
-for validating their input requirements for a new use.
+The installed post-processing commands are limited to the two ligand refinement
+wrappers, restraint generation, X-ray occupancy culling, cryo-EM automatic-weight
+recovery and post-processing, conformer extraction, and the model evaluators
+above. `resume_ligand_refinement.py` is run from the checkout as documented in
+the root README. The density, structure and solver libraries and their regression
+tests remain part of the package.

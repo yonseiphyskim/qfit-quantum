@@ -56,9 +56,9 @@ QP calls, exact QUBO energies, packaging, representative ligand pipelines,
 mocked Phenix orchestration, occupancy cleanup and EDIA aggregation. D-Wave
 submissions remain opt-in.
 
-Legacy protein functionality and test fixtures are retained for regression
-coverage. Experimental penalty sweeps require explicit input paths and are not
-part of the fixed-penalty benchmark. Upstream licenses are preserved.
+Shared protein/ligand library functionality and test fixtures are retained for
+regression coverage. The distributed post-processing tools target the ligand
+workflow described above. Upstream licenses are preserved.
 
 Ligand EDIA evaluation extracts a periodic local map with 12 Å padding and retains
 the full-map mean and standard deviation. This supports ligand coordinates outside

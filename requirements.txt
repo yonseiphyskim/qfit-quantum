@@ -1,7 +1,3 @@
 # Install the project and its runtime dependencies from setup.py.
 # Provision CCTBX/SCIP with environment.yml first; Phenix is separate.
 .
-
-# Optional upstream analysis utilities (calc_OP.py and get_smiles.py).
-scikit-learn
-requests
