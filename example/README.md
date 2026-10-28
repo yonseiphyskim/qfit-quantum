@@ -115,21 +115,21 @@ curl -O https://files.wwpdb.org/pub/emdb/structures/EMD-17521/map/emd_17521.map.
 gunzip emd_17521.map.gz
 ```
 
-**Step 2. Run `qfit_ligand` with the `-em_lig` flag and an explicit resolution.**
-The `-em_lig` flag adjusts the workflow for cryo-EM maps to reduce overfitting risk:
+**Step 2. Run `qfit_ligand` with the `-em` flag and an explicit resolution.**
+The `-em` flag selects electron scattering. The revised benchmark keeps Kmax=3:
 
 ```bash
 # QUBO mode — qFit-Quantum
 qfit_ligand emd_17521.map 8P78.pdb \
     -r 1.9 J,401 \
     -sm 'CCc1cnn2c1nc(cc2NCc3ccc[n+](c3)O)N4CCCC[C@H]4CCO' \
-    -em_lig --mode quantum
+    -em --mode quantum
 
 # Classical MIQP mode — qFit-3.0 behaviour
 # qfit_ligand emd_17521.map 8P78.pdb \
 #     -r 1.9 J,401 \
 #     -sm 'CCc1cnn2c1nc(cc2NCc3ccc[n+](c3)O)N4CCCC[C@H]4CCO' \
-#     -em_lig --mode classical
+#     -em --mode classical
 ```
 
 **Step 3. Refine the result for cryo-EM:**
@@ -152,7 +152,9 @@ A few `qfit_ligand` flags appear in multiple examples above:
 - `-sm '<SMILES>'` — ligand SMILES with explicit stereochemistry where deposited.
 - `-nc <N>` — number of sampled ligand conformers (default 5,000 for ligands with
   fewer than 25 heavy atoms, 7,000 otherwise).
-- `-em_lig` — enables cryo-EM ligand mode.
+- `-em` — electron scattering for cryo-EM maps.
+- `-em_lig` — separate preset reducing Kmax to 2.
+- `--mode quantum --qubo-solver SASolver` — CPU SA, seed 1729, 128 reads, 2000 sweeps.
 - `-p` — enables parallel execution.
 
 For the full option list, run `qfit_ligand --help`.

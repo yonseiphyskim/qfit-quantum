@@ -6,3 +6,4 @@ scikit-learn
 rdkit
 dimod
 dwave-system
+dwave-samplers

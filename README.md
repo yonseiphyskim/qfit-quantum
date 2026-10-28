@@ -16,7 +16,7 @@ qFit-Quantum replaces only the final discrete-selection stage with a **QP → QU
 
 2. **Hybrid quantum–classical optimization.** The QP stage is solved classically with [CVXPY](https://www.cvxpy.org); only the final discrete selection is delegated to D-Wave's [LeapHybridSampler](https://docs.dwavesys.com/docs/latest/c_solver_parameters.html), which combines classical decomposition with quantum-annealing subroutines.
 
-3. **Paired benchmark.** The published runs generated candidate pools independently and did not use ligand BIC selection. The comparison changes formulation, occupancy discretization, and solver together; it does not isolate a quantum speedup. Current code implements squared penalties with ten 0.1 cardinality slack bits (31N+20 variables). See [formulation and version details](docs/reproducibility.md).
+3. **Paired benchmark.** The revised comparison uses shared candidate pools for classical MIQP, D-Wave hybrid QUBO and single-seed CPU SA. The QUBO uses an integer cardinality slack, giving `31N+10+Kmax` variables. Counts at or below `Kmax` can incur zero cardinality penalty; higher counts remain possible when the data term outweighs the finite penalty. See [the formulation](docs/qubo_formulation.md).
 
 Key code changes are localized to `src/qfit/solvers.py` (QUBO coefficient assembly, D-Wave integration, MIQP port from qfit-3.0) and `src/qfit/qfit.py` (solver dispatch and BIC loop). A `--mode` flag selects between the two backends (see [Usage](#usage)).
 
@@ -201,10 +201,10 @@ The structure-factor file for 7L0K can be downloaded from RCSB; see [`example/RE
 
 ### Ligand modeling (cryo-EM)
 
-For cryo-EM maps, use the `-em_lig` flag to reduce overfitting risk. Resolution must also be provided:
+For cryo-EM maps, use `-em` for electron scattering and provide the map resolution. The revised runs retain Kmax=3. The separate `-em_lig` preset lowers Kmax to 2 and is not the revised benchmark setting:
 
 ```bash
-qfit_ligand [MAP_FILE] [PDB_FILE] [SELECTION] -sm [SMILES] -r [RESOLUTION] -em_lig --mode quantum
+qfit_ligand [MAP_FILE] [PDB_FILE] [SELECTION] -sm [SMILES] -r [RESOLUTION] -em --mode quantum
 ```
 
 Example (PDB: 8P78, map: EMD-17521):
@@ -212,7 +212,7 @@ Example (PDB: 8P78, map: EMD-17521):
 ```bash
 qfit_ligand emd_17521.map \
   example/qfit_cryoem_example/8P78.pdb J,401 \
-  -sm 'CCc1cnn2c1nc(cc2NCc3ccc[n+](c3)O)N4CCCC[C@H]4CCO' -r 1.9 -em_lig --mode quantum
+  -sm 'CCc1cnn2c1nc(cc2NCc3ccc[n+](c3)O)N4CCCC[C@H]4CCO' -r 1.9 -em --mode quantum
 ```
 
 The cryo-EM map can be downloaded from [EMDB (EMD-17521)](https://www.ebi.ac.uk/emdb/EMD-17521).
@@ -222,6 +222,37 @@ After running, perform a final refinement:
 ```bash
 qfit_final_refine_cryoem_ligand.sh emd_17521.map 1.9
 ```
+
+For a local SA run with the same QUBO, use `--mode quantum --qubo-solver SASolver`.
+This performs one seeded call: seed 1729, 128 reads, 2000 sweeps.
+
+The cryo-EM refinement wrapper performs five cycles with automatic weight search,
+electron scattering, and the archived qFit residue cull at occupancy `<0.09`.
+A bounded recovery restarts divergent automatic searches from unchanged coordinates;
+it does not fix the refinement weight. PDB precision excess is repaired in 0.01 steps.
+To use verified ligand dictionaries, pass them after the resolution:
+
+```bash
+qfit_final_refine_cryoem_ligand.sh map.map 1.9 verified_ligand.cif other_residues.cif
+```
+
+Use the same dictionaries for all three methods. The corrected 8P6Y run uses
+GeoStd AGS restraints and preserves its ACE restraints. Supplying these CIFs
+bypasses automatic dictionary generation; the wrapper does not replace AGS silently.
+
+Evaluate all three final models together so that every RSCC uses the same union mask:
+
+```bash
+python scripts/post/evaluate_ligand_models.py --map map.map --resolution 1.9 --em \
+  --selection J,401 --model classical=classical.pdb --model quantum=quantum.pdb \
+  --model sa=sa.pdb --edia --output metrics.json
+```
+
+`RSCC_common_mask` is the primary score; individual-mask RSCC is also retained.
+EDIA uses the final occupancies. Optional `--strain NAME=JSON` inputs require
+`method`, `library_version`, `unit` and per-altloc `energies`; aggregation is
+`sum(occupancy * strain)` without renormalization. Torsion-library TEU values
+retain their TEU unit.
 
 More options and examples are in the [`example/`](example/) directory.
 

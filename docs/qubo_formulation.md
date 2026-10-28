@@ -1,6 +1,6 @@
 # Version scope
 
-This document describes the implementation of the paper v1 equations. Every slack uses ten 0.1 bits, giving M=31N+20. Record the source revision for each run; see [version and reproduction details](reproducibility.md).
+This document describes the current integer cardinality-slack formulation. Occupancy slacks use ten 0.1 bits; the count slack uses Kmax unit bits, giving M=31N+10+Kmax. Record the source revision and solver configuration with each run.
 
 # QUBO Formulation Notes
 
@@ -82,18 +82,29 @@ variables. The implementation uses the following bit-widths.
 | `s1` | `sum_i w_i <= 1` | 10 |
 | `s2i` | `w_i <= z_i` | 10 per conformer |
 | `s3i` | `w_i >= w_min z_i` | 10 per conformer |
-| `s4` | `sum_i z_i <= Kmax` | 10 |
+| `s4` | `sum_i z_i <= Kmax` | Kmax unit bits |
 
-All four slacks use the 0.1 unary grid. In particular,
-`P4 = (sum(z) + 0.1*sum(cardinality_bits) - Kmax)**2`.
-The cross coefficients are proportional to Delta and the slack-square
-coefficients to Delta squared. With ten bits, s4 can reach only 1. For
-Kmax=3 and one active indicator, the minimum P4 is 1. This limitation is
-explicitly described in the paper and is retained in this implementation.
+The first three slacks use the 0.1 occupancy grid. The cardinality slack
+counts conformers and uses unit increments:
+`P4 = (sum(z) + sum(cardinality_bits) - Kmax)**2`.
+For any count from zero through Kmax, a slack assignment makes P4 exactly zero.
+Above Kmax, its minimum is `(sum(z)-Kmax)**2`. The finite penalty remains soft:
+a sufficient reduction in the density error can outweigh a violation penalty.
+This statement concerns P4; the other penalty terms remain in the objective.
 
 The variable ordering is occupancy (10N), total slack (10), upper slack (10N),
-lower slack (10N), indicators (N), cardinality slack (10). Random-bit energy
-tests compare the assembled matrix directly with the four printed equations.
+lower slack (10N), indicators (N), cardinality slack (Kmax). Random-bit energy
+tests compare the assembled matrix directly with all four penalty equations.
+`cardinality=0` resolves to the number of nonredundant candidates.
+
+## Single-seed simulated annealing
+
+`--mode quantum --qubo-solver SASolver` uses D-Wave's CPU
+`SimulatedAnnealingSampler`, with exactly seed 1729, 128 reads and 2000 sweeps.
+It uses the same coefficient construction, global scaling and occupancy decoding
+as the hybrid solver. The best read in that one call is selected; there is no
+best-of-three seed selection and no cloud connection. Saved responses support
+the same offline checkpoint replay.
 
 ## RSCC and EDIAm Interpretation
 

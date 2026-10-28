@@ -58,20 +58,24 @@ def occupancy_weighted_strain(ligand, energies):
             'aggregation': 'sum of refined occupancy times conformer strain; no renormalization'}
 
 
-def evaluate(mapfile, classical, quantum, selection, label='2FOFCWT,PH2FOFCWT', edia=False, resolution=None, ignore_anisou=False, em=False):
-    structures = [read_structure(p, ignore_anisou) for p in (classical, quantum)]
+def evaluate_models(mapfile, models, selection, label='2FOFCWT,PH2FOFCWT', edia=False, resolution=None, ignore_anisou=False, em=False):
+    if len(models) < 2:
+        raise ValueError("Provide at least two named models")
+    structures = [read_structure(p, ignore_anisou) for p in models.values()]
     ligands = [select_ligand(s, selection) for s in structures]
-    if set(ligands[0].resn) != set(ligands[1].resn):
+    if any(set(ligands[0].resn) != set(ligand.resn) for ligand in ligands[1:]):
         raise ValueError('Ligand identities differ')
-    footprint = ligands[0].combine(ligands[1])
+    footprint = ligands[0]
+    for ligand in ligands[1:]:
+        footprint = footprint.combine(ligand)
     xmap = XMap.fromfile(str(mapfile), label=label, resolution=resolution).canonical_unit_cell()
     MapScaler(xmap, em=em).scale(footprint, radius=1.5)
     local_map = xmap.extract(footprint.coor, padding=8)
     validator = Validator(local_map, local_map.resolution, '.', em=em)
     result = {'map_modality': 'cryo-EM' if em else 'X-ray', 'selection': selection, 'labels': label, 'ignore_anisou': ignore_anisou,
               'method': 'one common map, jointly scaled and extracted; both union and individual ligand masks recorded',
-              'inputs': {key: {'path': str(Path(p).resolve()), 'sha256': hashlib.sha256(Path(p).read_bytes()).hexdigest()} for key,p in [('map',mapfile),('classical',classical),('quantum',quantum)]}}
-    for name, structure, ligand in zip(['classical','quantum'], structures, ligands):
+              'inputs': {key: {'path': str(Path(p).resolve()), 'sha256': hashlib.sha256(Path(p).read_bytes()).hexdigest()} for key,p in [('map', mapfile), *models.items()]}}
+    for name, structure, ligand in zip(models, structures, ligands):
         result[name] = {'atom_count': len(ligand.coor), 'altlocs': sorted(set(str(x) for x in ligand.altloc)),
                         'RSCC_common_mask': float(validator.rscc(ligand, mask_structure=footprint)),
                         'RSCC_individual_mask': float(validator.rscc(ligand))}
@@ -89,10 +93,16 @@ def evaluate(mapfile, classical, quantum, selection, label='2FOFCWT,PH2FOFCWT', 
             result['ediam_map_strategy']='local periodic extraction, 12 A padding, full-map mean/std'
             engine()
             result[name]['EDIA'] = engine.residue_results
-    result['delta_RSCC_common_mask'] = result['quantum']['RSCC_common_mask']-result['classical']['RSCC_common_mask']
-    result['delta_RSCC_individual_mask'] = result['quantum']['RSCC_individual_mask']-result['classical']['RSCC_individual_mask']
     # Reject undefined scores rather than silently losing failed cases.
     json.dumps(result, allow_nan=False)
+    return result
+
+
+def evaluate(mapfile, classical, quantum, selection, label='2FOFCWT,PH2FOFCWT', edia=False, resolution=None, ignore_anisou=False, em=False):
+    result = evaluate_models(mapfile, dict(classical=classical, quantum=quantum),
+                             selection, label, edia, resolution, ignore_anisou, em)
+    result['delta_RSCC_common_mask'] = result['quantum']['RSCC_common_mask']-result['classical']['RSCC_common_mask']
+    result['delta_RSCC_individual_mask'] = result['quantum']['RSCC_individual_mask']-result['classical']['RSCC_individual_mask']
     return result
 
 

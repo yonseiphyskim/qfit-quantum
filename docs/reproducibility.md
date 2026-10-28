@@ -64,20 +64,20 @@ the full-map mean and standard deviation. This supports ligand coordinates outsi
 the canonical unit cell without indexing or wrapping the density grid incorrectly.
 
 ## Current implementation settings
-The current QUBO implements the printed P1--P4 squares, 0.1 grid, ten bits for
-all slacks, and 31N+20 variables. The documented restricted cardinality-slack
-range is retained. Keep solver responses and configuration alongside each output to track stochastic runs.
+The current QUBO uses a 0.1 occupancy grid and an integer cardinality slack:
+31N+10+Kmax variables. Cardinality penalties can vanish for every count up to
+Kmax. Keep solver responses and configuration alongside each output.
 
-Ligand BIC remains off by default; X-ray Kmax=3 and cryo-EM Kmax=2, the 0.002
-QP filter, 0.2 minimum selection occupancy, and direct-coordinate duplicate
-criterion are retained. Penalties default to 100; omit experimental penalty
-and time-limit environment overrides when running the paper protocol.
+Ligand BIC remains off by default. The revised X-ray and `-em` cryo-EM runs use
+Kmax=3, the 0.002 QP filter and a 0.2 selection threshold. The QUBO threshold is
+a soft penalty, while classical MIQP enforces its constraints. Penalties default
+to 100. SA uses seed1729, 128 reads and 2000 sweeps in one call.
 
 The paired evaluator already uses one common map, combined-footprint scaling,
 and a common extracted map volume for RSCC, and the same EDIA implementation
 for both final models. It additionally supports `--classical-strain-json` and
 `--quantum-strain-json`: each JSON must contain `method`, `library_version`, and
-`energies` mapping every final altloc to its torsion-library energy in kcal/mol.
+`energies` mapping every final altloc to its torsion-library score in its declared unit.
 Strain is summed using the actual final PDB conformer occupancies. Shared atoms
 do not become another conformer, missing or extra altlocs are errors, and no
 minimum or silent renormalization is substituted. These inputs must come from
@@ -91,9 +91,15 @@ context before selection. Saved solver responses can be replayed offline, and
 X-ray refinement can resume in a new attempt directory after interruption.
 Recovery tests cover interruption and retry of Phenix refinement.
 
-For cryo-EM ligand runs, use `-em_lig` to resolve Kmax=2 before checkpoint
-validation; `-em` alone selects electron scattering without that ligand preset.
-Paired cryo-EM evaluation requires `--em` for electron-scattering map scaling
-and RSCC. This flag does not introduce an independently validated cryo-EM EDIA
-model. The cryo-EM refinement wrapper preserves Phenix occupancies, runs five
-cycles and fails explicitly when refinement fails or expected outputs are absent.
+For the revised cryo-EM runs use `-em` (electron scattering, Kmax=3).
+`-em_lig` is a separate Kmax=2 preset. Evaluation also requires `--em`.
+The refinement wrapper runs five cycles with automatic weight search and electron
+scattering, then culls non-water residues at occupancy <0.09 using the archived
+qFit redistribution rule. Only residues containing a below-cutoff atom are
+redistributed. The target ligand receives the minimal PDB precision repair when
+rounding causes a small occupancy sum excess. Coordinates and B factors are preserved.
+Verified restraint CIFs can be supplied explicitly and must be shared by all methods.
+
+Use `evaluate_ligand_models.py` with all three final models for a three-way union
+mask. Report the final occupancy-weighted EDIAm and strain without renormalization.
+The X-ray refinement wrapper retains its existing occupancy cleanup protocol.

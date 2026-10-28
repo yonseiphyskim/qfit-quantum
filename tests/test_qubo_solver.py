@@ -59,10 +59,11 @@ class TestComputeQUBOCoeffs(QUBOTestBase):
 
     @pytest.mark.parametrize("cardinality", [None, 0, 1, 2, 3, 4])
     def test_expected_matrix_size(self, cardinality):
-        """Paper v1 uses ten 0.1 bits for every slack, hence 31N+20."""
+        """Count slack uses one unit-weight bit per allowed conformer."""
         solver = self.make_solver()
         K, N = 10, 3
-        expected_size = 3 * N * K + 2 * K + N
+        limit = 3 if cardinality is None else cardinality or N
+        expected_size = 3 * N * K + K + N + limit
         Q, _ = solver.compute_qubo_coeffs(K=K, cardinality=cardinality)
         assert Q.shape == (expected_size, expected_size)
 
@@ -84,7 +85,7 @@ class TestComputeQUBOCoeffs(QUBOTestBase):
             expected += 100 * (w.sum() + delta*u.sum() - 1)**2
             expected += 100 * np.sum((w + upper - z)**2)
             expected += 100 * np.sum((w - lower - tmin*z)**2)
-            expected += 100 * (z.sum() + delta*slack.sum() - limit)**2
+            expected += 100 * (z.sum() + slack.sum() - limit)**2
             assert bits @ Q @ bits + constant == pytest.approx(expected, abs=1e-8)
 
     def test_constant_is_positive(self):

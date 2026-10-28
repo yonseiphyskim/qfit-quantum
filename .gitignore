@@ -47,3 +47,7 @@ cryo-em*/
 # Explicitly retain paper provenance, including reported tables.
 !benchmarks/paper-v1/*.csv
 !benchmarks/paper-v1/*.json
+
+# Versioned automatic refinement helper
+!scripts/post/real_space_refine_auto.py
+.eggs/

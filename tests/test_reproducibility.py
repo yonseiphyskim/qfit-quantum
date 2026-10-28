@@ -21,10 +21,10 @@ def test_qubo_energy_matches_independent_penalty_equations(n,kmax):
     solver.compute_qubo_coeffs(cardinality=kmax)
     effective=kmax or n
     for _ in range(20):
-        bits=rng.integers(0,2,size=31*n+20)
+        bits=rng.integers(0,2,size=31*n+10+effective)
         x,u,v,y,z,k=np.split(bits,[10*n,10*n+10,20*n+10,30*n+10,31*n+10])
         w=.1*x.reshape(n,10).sum(axis=1)
-        expected=np.sum((w@models-target)**2)+100*((w.sum()+.1*u.sum()-1)**2+np.sum((w+.1*v.reshape(n,10).sum(axis=1)-z)**2)+np.sum((w-.1*y.reshape(n,10).sum(axis=1)-.2*z)**2)+(z.sum()+.1*k.sum()-effective)**2)
+        expected=np.sum((w@models-target)**2)+100*((w.sum()+.1*u.sum()-1)**2+np.sum((w+.1*v.reshape(n,10).sum(axis=1)-z)**2)+np.sum((w-.1*y.reshape(n,10).sum(axis=1)-.2*z)**2)+(z.sum()+k.sum()-effective)**2)
         actual=bits@solver.qubo_obj@bits+solver.qubo_const
         assert actual==pytest.approx(expected,abs=1e-8)
 
@@ -127,18 +127,26 @@ def test_isotropic_derivative_does_not_modify_original_atoms(tmp_path):
         paired.select_ligand(structure,'B,1')
 
 
-def test_paper_cardinality_slack_retains_documented_one_conformer_penalty():
-    # The paper explicitly documents that Kmax=3, Z=1 cannot reach P4=0.
-    solver=CVXPYSolver(np.zeros(3),np.eye(3))
-    q,c=solver.compute_qubo_coeffs(lam0=0,lam1=0,lam2=0,lam3=100,cardinality=3)
-    energies=[]
-    for count in range(11):
-        bits=np.zeros(31*3+20)
-        bits[30*3+10]=1  # first selection indicator; occupancies remain zero
-        bits[-10:][:count]=1
-        energies.append(bits@q@bits+c)
-    np.testing.assert_allclose(energies,100*(1+.1*np.arange(11)-3)**2,atol=1e-8)
-    assert min(energies)==pytest.approx(100)
+@pytest.mark.parametrize("limit", [1, 2, 3, 4])
+def test_cardinality_penalty_is_zero_for_every_allowed_subset(limit):
+    import itertools
+    import dimod
+    n=5
+    solver=CVXPYSolver(np.zeros(n),np.eye(n))
+    q,c=solver.compute_qubo_coeffs(lam0=0,lam1=0,lam2=0,lam3=100,cardinality=limit)
+    bqm=dimod.BQM.from_qubo(q)
+    start=30*n+10
+    for selected in itertools.product([0,1], repeat=n):
+        energies=[]
+        for slack in itertools.product([0,1], repeat=limit):
+            bits=np.zeros(len(q),dtype=int)
+            bits[start:start+n]=selected
+            bits[start+n:]=slack
+            energy=bqm.energy(dict(enumerate(bits)))+c
+            expected=100*(sum(selected)+sum(slack)-limit)**2
+            assert energy==pytest.approx(expected,abs=1e-8)
+            energies.append(energy)
+        assert min(energies)==pytest.approx(100*max(0,sum(selected)-limit)**2)
 
 
 def test_strain_uses_refined_weights_not_minimum_or_renormalization():

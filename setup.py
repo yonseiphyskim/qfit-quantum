@@ -37,6 +37,7 @@ def main():
         "rdkit",
         "dimod",
         "dwave-system",
+        "dwave-samplers",
     ]
 
     setup(
@@ -99,6 +100,9 @@ def main():
             "scripts/post/compare_edia.py",
             "scripts/post/cull_low_occupancy.py",
             "scripts/post/evaluate_ligand_pair.py",
+            "scripts/post/evaluate_ligand_models.py",
+            "scripts/post/real_space_refine_auto.py",
+            "scripts/post/postprocess_cryoem_ligand.py",
             "scripts/post/create_restraints_file.py",
             "scripts/post/compare_rotamer_altlocs.py",
             "scripts/post/model_comparison_scripts.sh",

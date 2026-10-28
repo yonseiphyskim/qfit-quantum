@@ -314,10 +314,12 @@ class CVXPYSolver(QPSolver, QUBOSolver, MIQPSolver):
             S_y[i, i*K:(i+1)*K] = 1.0
         c = np.ones(N)
 
-        # Paper v1 encodes every slack on the occupancy grid, including s4.
-        # Its restricted range [0, K*Delta] is intentional, not an exact
-        # encoding of every MIQP-feasible cardinality (see paper limitation).
-        card_slack_width = K
+        # Cardinality slack counts conformers, not occupancy units.
+        # Preserve API convention: cardinality=0 means no count restriction.
+        if cardinality == 0:
+            cardinality = N
+        cardinality = int(cardinality)
+        card_slack_width = cardinality
         d = np.ones(card_slack_width)
 
         # ------------------------------------------------------------
@@ -357,17 +359,14 @@ class CVXPYSolver(QPSolver, QUBOSolver, MIQPSolver):
         # ------------------------------------------------------------
         # Sum-to-cardinality constraint  (Σ z + s_4 = cardinality)
         #
-        # P4 = (sum(z) + Delta*sum(k) - cardinality)**2, exactly as
-        # printed in the paper. Both cross blocks require Delta; the
-        # slack/slack block requires Delta**2.
+        # Integer unary slack spans 0..cardinality, so every S <= C
+        # admits zero penalty with sum(k) = C-S.
         # ------------------------------------------------------------
-        if cardinality is None or cardinality <= 0:
-            cardinality = N
         Q_sum2 = lam3 * np.block([
-             [np.outer(c, c), Delta * np.outer(c, d)],
-             [Delta * np.outer(d, c), Delta**2 * np.outer(d, d)]
+             [np.outer(c, c), np.outer(c, d)],
+             [np.outer(d, c), np.outer(d, d)]
         ])
-        c_sum2 = -2 * lam3 * cardinality * np.concatenate([c, Delta * d])
+        c_sum2 = -2 * lam3 * cardinality * np.concatenate([c, d])
         const_sum2 = lam3 * cardinality**2
         # ------------------------------------------------------------
         # Combine into single block matrix
@@ -486,22 +485,7 @@ class CVXPYSolver(QPSolver, QUBOSolver, MIQPSolver):
         # -----------------------------------------------
         # Step 3. D-Wave Hybrid Sampling
         # -----------------------------------------------
-        time_limit_env = os.environ.get("QFIT_DWAVE_TIME_LIMIT")
-        sample_kwargs = {"label": "qfit-QUBO-hybrid"}
-        if time_limit_env:
-            sample_kwargs["time_limit"] = float(time_limit_env)
-        checkpoint = getattr(self, "selection_checkpoint", None)
-        if checkpoint is not None:
-            sampleset = checkpoint.sample(bqm, LeapHybridSampler, sample_kwargs)
-        else:
-            sampler = LeapHybridSampler()
-            try:
-                sampleset = sampler.sample(bqm, **sample_kwargs)
-                sampleset.resolve()
-            finally:
-                if hasattr(sampler, "close"):
-                    sampler.close()
-
+        sampleset = self._sample_bqm(bqm)
         best_sample = sampleset.first.sample
         objective_value = sampleset.first.energy * scale + const
         sol = np.array([best_sample[i] for i in sorted(best_sample.keys())])
@@ -521,8 +505,27 @@ class CVXPYSolver(QPSolver, QUBOSolver, MIQPSolver):
         self._objective_value = objective_value
         self.construct_weights()
 
-        logger.info("D-Wave hybrid solved QUBO: Objective=%.4f", objective_value)
+        logger.info("%s solved QUBO: Objective=%.4f", type(self).__name__, objective_value)
         
+    def _sample_bqm(self, bqm):
+        time_limit_env = os.environ.get("QFIT_DWAVE_TIME_LIMIT")
+        sample_kwargs = {"label": "qfit-QUBO-hybrid"}
+        if time_limit_env:
+            sample_kwargs["time_limit"] = float(time_limit_env)
+        checkpoint = getattr(self, "selection_checkpoint", None)
+        if checkpoint is not None:
+            sampleset = checkpoint.sample(bqm, LeapHybridSampler, sample_kwargs)
+        else:
+            sampler = LeapHybridSampler()
+            try:
+                sampleset = sampler.sample(bqm, **sample_kwargs)
+                sampleset.resolve()
+            finally:
+                if hasattr(sampler, "close"):
+                    sampler.close()
+
+        return sampleset
+
     def rscc_solve_qubo(self, threshold=0, cardinality=0):      
         # -----------------------------------------------
         # Step 1. Coefficient preparation
@@ -563,22 +566,7 @@ class CVXPYSolver(QPSolver, QUBOSolver, MIQPSolver):
         # -----------------------------------------------
         # Step 3. D-Wave Hybrid Sampling
         # -----------------------------------------------
-        time_limit_env = os.environ.get("QFIT_DWAVE_TIME_LIMIT")
-        sample_kwargs = {"label": "qfit-QUBO-hybrid"}
-        if time_limit_env:
-            sample_kwargs["time_limit"] = float(time_limit_env)
-        checkpoint = getattr(self, "selection_checkpoint", None)
-        if checkpoint is not None:
-            sampleset = checkpoint.sample(bqm, LeapHybridSampler, sample_kwargs)
-        else:
-            sampler = LeapHybridSampler()
-            try:
-                sampleset = sampler.sample(bqm, **sample_kwargs)
-                sampleset.resolve()
-            finally:
-                if hasattr(sampler, "close"):
-                    sampler.close()
-
+        sampleset = self._sample_bqm(bqm)
         best_sample = sampleset.first.sample
         objective_value = sampleset.first.energy * scale + const
         sol = np.array([best_sample[i] for i in sorted(best_sample.keys())])
@@ -677,6 +665,24 @@ class CVXPYSolver(QPSolver, QUBOSolver, MIQPSolver):
 ###############################
 # Helper methods
 ###############################
+class SASolver(CVXPYSolver):
+    """Same QUBO and decoding, one D-Wave CPU SA call per selection.
+
+    The benchmark uses seed 1729, 128 reads and 2000 sweeps. Reads are samples
+    within this one seeded call; no best-of-seeds selection is performed.
+    """
+    driver_pkg_name = "dwave.samplers"
+    driver = lazy_load_module_if_available(driver_pkg_name)
+
+    def _sample_bqm(self, bqm):
+        from dwave.samplers import SimulatedAnnealingSampler
+        kwargs = dict(seed=1729, num_reads=128, num_sweeps=2000)
+        checkpoint = getattr(self, "selection_checkpoint", None)
+        if checkpoint is not None:
+            return checkpoint.sample(bqm, SimulatedAnnealingSampler, kwargs)
+        return SimulatedAnnealingSampler().sample(bqm, **kwargs)
+
+
 def _available_qp_solvers() -> dict[str, type]:
     """List all available QP solver classes in this module."""
     available_solvers = {}
@@ -702,7 +708,7 @@ def _available_qubo_solvers() -> dict[str, type]:
     for name, obj in sys.modules[__name__].__dict__.items():
         if inspect.isclass(obj) and obj.__module__ == __name__:
             # Check the class implements QUBOSolver
-            if obj in QUBOSolver.__subclasses__():
+            if obj is not QUBOSolver and issubclass(obj, QUBOSolver):
                 # Check the driver module is loadable
                 if obj.driver is not None:
                     available_solvers[name] = obj
