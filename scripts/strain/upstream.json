@@ -1,0 +1,12 @@
+{
+  "repository": "https://github.com/docking-org/ChemInfTools",
+  "commit": "ffe3d0c9df04c7279e290f610135ca5ec8143e3c",
+  "path": "apps/strainfilter",
+  "files": {
+    "TL_Functions.py": "cbcc6afcee11baaf1b3c6afc388b934f472a7ec2888fdce31fb85a15b812ae6a",
+    "TL_2.1_VERSION_6.xml": "5920cdbeab5967efac916e2c66b16e72532810eb525fa41c67d84ad4af642a09",
+    "Torsion_Strain.py": "a61eda3798d06aca73764c7322a543b4b0608cf324296559fb6c4c9f72806abd",
+    "db2_to_mol2.py": "f352526571b74a7c3e7a743b071de97c39429482c1ac06b80a9fa41250579a86",
+    "Make_Torsion_Library_VERSION_6.py": "dc5d01946e45cb2ee42ecf6e80d039c2cfbcc9846779fe5f9e9c1ccf13b2cd20"
+  }
+}

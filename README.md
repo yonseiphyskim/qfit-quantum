@@ -2,13 +2,13 @@
 
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 
-**qFit-Quantum** is an extension of [qFit](https://github.com/ExcitedStates/qfit-3.0) that replaces the classical Mixed-Integer Quadratic Programming (MIQP) occupancy solver with a Quadratic Unconstrained Binary Optimization (QUBO) formulation, solved on D-Wave's quantum–classical hybrid hardware.
+**qFit-Quantum** is an extension of [qFit](https://github.com/ExcitedStates/qfit-3.0) that replaces the classical Mixed-Integer Quadratic Programming (MIQP) occupancy solver with a Quadratic Unconstrained Binary Optimization (QUBO) formulation, solved with D-Wave's quantum–classical hybrid service or its CPU simulated-annealing sampler.
 
 qFit is a suite of programs for modeling multiconformer protein structures from X-ray crystallography and cryo-EM density maps. In the multiconformer optimization pipeline, choosing which candidate conformers to include and assigning their occupancies is a discrete combinatorial problem. qFit-Quantum reformulates this final selection step as a QUBO and submits it to a quantum-annealing hybrid solver, providing a quantum-compatible backend for ligand multiconformer modeling.
 
 ## What's Different from qFit-3.0
 
-The original qFit-3.0 solves the conformer-selection problem with a two-stage **QP → MIQP** pipeline. The MIQP uses hard constraints (total occupancy ≤ 1, minimum occupancy, cardinality limit) and is NP-hard, with computational cost that grows rapidly as the number of candidate conformers increases.
+The original qFit-3.0 solves the conformer-selection problem with a two-stage **QP → MIQP** pipeline. The MIQP uses hard constraints (total occupancy ≤ 1, minimum occupancy, cardinality limit) and is NP-hard, with computational cost depending on candidate count and instance difficulty.
 
 qFit-Quantum replaces only the final discrete-selection stage with a **QP → QUBO** pipeline:
 
@@ -18,11 +18,11 @@ qFit-Quantum replaces only the final discrete-selection stage with a **QP → QU
 
 3. **Paired benchmark.** The revised comparison uses shared candidate pools for classical MIQP, D-Wave hybrid QUBO and single-seed CPU SA. The QUBO uses an integer cardinality slack, giving `31N+10+Kmax` variables. Counts at or below `Kmax` can incur zero cardinality penalty; higher counts remain possible when the data term outweighs the finite penalty. See [the formulation](docs/qubo_formulation.md).
 
-Key code changes are localized to `src/qfit/solvers.py` (QUBO coefficient assembly, D-Wave integration, MIQP port from qfit-3.0) and `src/qfit/qfit.py` (solver dispatch and BIC loop). A `--mode` flag selects between the two backends (see [Usage](#usage)).
+Key code changes are localized to `src/qfit/solvers.py` (QUBO coefficient assembly, D-Wave integration, MIQP port from qfit-3.0) and `src/qfit/qfit.py` (solver dispatch and BIC loop). The `--mode` and `--qubo-solver` options select MIQP, hybrid QUBO or CPU SA (see [Usage](#usage)).
 
 Implementation details for map scaling, QUBO coefficient construction, penalty weights, unary encoding, and slack bit-widths are documented in [docs/qubo_formulation.md](docs/qubo_formulation.md).
 
-> **Scope.** This repository is intentionally limited to **ligand** multiconformer modeling (X-ray and cryo-EM). Full-protein modeling with `qfit_protein` is outside the scope of this repository: it invokes the QUBO solver per residue and consumes excessive solver time on the hybrid backend, and is not part of the accompanying paper. For protein-level multiconformer modeling, see the original [qFit-3.0 repository](https://github.com/ExcitedStates/qfit-3.0).
+> **Scope.** This repository is intentionally limited to **ligand** multiconformer modeling (X-ray and cryo-EM). Full-protein modeling with `qfit_protein` is outside the scope of this repository: it is not part of the ligand benchmark described here. For protein-level multiconformer modeling, see the original [qFit-3.0 repository](https://github.com/ExcitedStates/qfit-3.0).
 
 ## Citation
 
@@ -63,7 +63,7 @@ pip install .
 
 ### 2. Configure D-Wave access
 
-A [D-Wave Leap](https://cloud.dwavesys.com/leap/) account is required to run the QUBO solver. After creating an account, configure your API token:
+A [D-Wave Leap](https://cloud.dwavesys.com/leap/) account is required only for the hybrid QUBO backend. Classical MIQP and CPU SA do not require cloud credentials. After creating an account, configure your API token:
 
 ```bash
 dwave config create
@@ -84,7 +84,9 @@ If you prefer to manage dependencies manually, qFit-Quantum requires:
 - [Python 3.9+](https://python.org)
 - [numpy](https://numpy.org), [scipy](https://scipy.org)
 - [cvxpy](https://www.cvxpy.org)
-- [dimod](https://docs.ocean.dwavesys.com/en/stable/docs_dimod/), [dwave-system](https://docs.ocean.dwavesys.com/en/stable/docs_system/sdk_index.html)
+- [dimod](https://docs.ocean.dwavesys.com/en/stable/docs_dimod/), [dwave-system](https://docs.ocean.dwavesys.com/en/stable/docs_system/sdk_index.html), `dwave-samplers`
+- RDKit, CCTBX, PySCIPOpt/SCIP and the remaining dependencies in `environment.yml`
+- For strain only: the additional dependencies in `scripts/strain/requirements.txt`
 
 ### Troubleshooting
 
@@ -138,14 +140,15 @@ qfit_final_refine_cryoem_ligand.sh <map>.map <resolution>   # cryo-EM
 
 ### Solver mode selection
 
-qFit-Quantum exposes a single `--mode` flag to choose the conformer-selection backend:
+Use `--mode` to choose MIQP or QUBO and `--qubo-solver` to select the QUBO sampler:
 
 | `--mode` | Final selection step | Backend | Description |
 |---|---|---|---|
 | `classical` **(default)** | MIQP | CVXPY + SCIP | Original qfit-3.0 behaviour (integer programming) |
-| `quantum` | QUBO | D-Wave LeapHybridSampler | qfit-quantum QUBO annealing |
+| `quantum` | QUBO | D-Wave LeapHybridSampler | Hybrid QUBO annealing |
+| `quantum` with `--qubo-solver SASolver` | QUBO | D-Wave CPU SimulatedAnnealingSampler | Seed 1729, 128 reads, 2000 sweeps |
 
-Both modes share all preceding steps (conformer generation, continuous QP scoring, spatial refinement). Only the final discrete occupancy selection differs.
+The modes use the same preceding pipeline (conformer generation, continuous QP scoring, spatial refinement). The benchmark reuses the same saved candidate arrays for each method; separate CLI runs do not by themselves guarantee identical stochastic candidate pools.
 
 ```bash
 # Classical mode — identical to qfit-3.0 MIQP (default)
@@ -162,12 +165,13 @@ Advanced users can override the underlying solver directly:
 
 ```bash
 --qp-solver CVXPYSolver      # continuous QP backend (Step 3)
---qubo-solver CVXPYSolver    # QUBO backend for --mode quantum
+--qubo-solver CVXPYSolver    # hybrid QUBO backend for --mode quantum
+--qubo-solver SASolver       # CPU SA backend for --mode quantum
 ```
 
 ### Ligand modeling (X-ray)
 
-To model alternate ligand conformations, first generate a composite omit map excluding bulk solvent:
+To model alternate ligand conformations, first generate a composite omit map:
 
 ```bash
 phenix.composite_omit_map model.pdb input.mtz omit_type=refine
@@ -256,9 +260,70 @@ retain their TEU unit.
 
 More options and examples are in the [`example/`](example/) directory.
 
+## Torsion strain calculation
+
+The benchmark calculation is provided in [`scripts/strain/`](scripts/strain/).
+It uses the original [ChemInfTools strainfilter](https://github.com/docking-org/ChemInfTools/tree/ffe3d0c9df04c7279e290f610135ca5ec8143e3c/apps/strainfilter),
+commit `ffe3d0c9df04c7279e290f610135ca5ec8143e3c`, with
+`TL_2.1_VERSION_6.xml` (SHA-256 `5920cdbeab5967efac916e2c66b16e72532810eb525fa41c67d84ad4af642a09`).
+The installer retrieves the original files without modification and verifies every
+file against the recorded hashes; it does not fetch a moving branch.
+
+```bash
+python -m pip install -r scripts/strain/requirements.txt
+python scripts/strain/upstream.py --directory /path/to/strainfilter
+python scripts/strain/calculate_strain.py \
+  --pdb final.pdb --selection A,1001 --ccd ligand_component.cif \
+  --upstream /path/to/strainfilter --output /new/path/strain-result
+```
+
+Provide the matching [RCSB Chemical Component Dictionary](https://www.wwpdb.org/data/ccd)
+CIF for the ligand; the output records its checksum. Each positive-occupancy
+conformer is scored separately using its final PDB coordinates and CCD bonds/formal
+charges. The converter adds no explicit hydrogens and performs no geometry
+optimization. The original `strainfilter` lookup is used, not its `noh` variant.
+The primary score is `sum(final occupancy * conformer strain)` in **TEU**, without
+occupancy renormalization or a minimum-over-conformers substitution. Invalid upstream
+scores or absent matched torsions are flagged. TEU is a torsion-population score;
+it is not a force-field total strain energy or a conversion to kcal/mol.
+
+The output includes per-conformer MOL2 files, torsion details, coordinate-preservation
+checks and `strain.json`. Pass that JSON to `evaluate_ligand_models.py` as
+`--strain classical=...`, `--strain quantum=...` and `--strain sa=...`.
+For the audited 4ZBL/4M9 fragment, `--allow-4m9-oxt` permits only the missing CCD
+leaving atom OXT; it does not generate atoms or include cross-residue covalent-link
+torsions. Existing output directories are never overwritten.
+
+### About / Authorship: Torsion Library
+
+The [original library preamble](https://github.com/docking-org/ChemInfTools/blob/ffe3d0c9df04c7279e290f610135ca5ec8143e3c/apps/strainfilter/TL_2.1_VERSION_6.xml#L9-L30)
+asks software integrating or distributing it to print the following text in the
+About/Authorship section or at startup. This statement is reproduced verbatim and
+is also printed by our strain command:
+
+> This software uses the Torsion Library jointly developed by the University of Hamburg, Center for Bioinformatics, Hamburg, Germany and F. Hoffmann-La-Roche Ltd., Basel, Switzerland.
+
+The preamble also states: “In scientific literature or written documentation, cite
+at least one of the following publications:” Its two listed references are:
+
+1. Schärfer, C., Schulz-Gasch, T., Ehrlich, H.C., Guba, W., Rarey, M., Stahl, M. (2013). Torsion Angle Preferences in Drug-like Chemical Space: A Comprehensive Guide. Journal of Medicinal Chemistry, 56 (6):2016-28. [DOI](https://doi.org/10.1021/jm3016816).
+2. Guba, W., Meyder, A., Rarey, M., and Hert, J. (2015). Torsion Library Reloaded: A New Version of Expert-Derived SMARTS Rules for Assessing Conformations of Small Molecules. Journal of Chemical Information and Modeling, DOI: acs.jcim.5b00522. [DOI](https://doi.org/10.1021/acs.jcim.5b00522).
+
+For the strain-scoring method, also cite Gu, S.; Smith, M. S.; Yang, Y.; Irwin, J. J.;
+Shoichet, B. K. **Ligand Strain Energy in Large Library Docking.** *J. Chem. Inf.
+Model.* **2021**, *61*, 4331–4341. [DOI](https://doi.org/10.1021/acs.jcim.1c00368).
+This additional method citation is distinct from the library's required attribution.
+
+The upstream XML grants use subject to its attribution text and provides no warranty.
+No standalone software LICENSE/COPYING file was found at the pinned ChemInfTools
+revision. Its source and library are therefore retrieved separately and retain their
+upstream notices; this repository does not relicense them under its MIT license.
+
 ## License
 
-The code is licensed under the MIT license (see `LICENSE`).
+The qFit-Quantum code is licensed under the MIT license (see `LICENSE`).
+The separately retrieved strainfilter dependency retains its upstream notices;
+see [the original Torsion Library preamble](licenses/torsion-library-notice.txt).
 
 Several modules were originally taken from the `pymmlib` package, licensed under the Artistic License 2.0. See the `licenses/` directory for details.
 

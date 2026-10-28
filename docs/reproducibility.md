@@ -82,7 +82,8 @@ Strain is summed using the actual final PDB conformer occupancies. Shared atoms
 do not become another conformer, missing or extra altlocs are errors, and no
 minimum or silent renormalization is substituted. These inputs must come from
 the specified torsion-library method; the aggregator does not generate them.
-Provide the torsion-library executable/database and its version separately.
+The pinned upstream installer and the exact-coordinate calculation adapter are in
+[`scripts/strain`](../scripts/strain/); see the README for the command and attribution.
 
 ## Checkpoints and cryo-EM execution
 

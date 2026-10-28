@@ -1,0 +1,34 @@
+<!-- Matthew Smith, 11/26/19
+     An updated version of Torsion Library version 2.1.
+     I added the "method" attribute and either the (theta_0, beta_1, beta_2)-
+     data orhistogram_converted to each torsionRule. I also removed 11 torsion
+     rules that either contained the SMARTS extension "N_lp"
+     (or &quot;N_lp&quot;) or had less than 4 atoms in its SMARTS pattern. I
+     used Make_Torsion_Library.py to make this XML library.
+
+     Preamble from the original file TorLibv21WCSDBins.xml:
+     The Torsion Library is an expert collection of chemical patterns
+     including energetically favorable torsion angles statistically
+     derived from crystal structures.
+     You are allowed to use the Torsion Library, however, no warranty
+     of any kind is granted. In case the Torsion Library is integrated
+     or distributed together with software, this software should print
+     the following text in the About/Authorship section or during
+     start-up:
+       "This software uses the Torsion Library jointly developed by
+        the University of Hamburg, Center for Bioinformatics, Hamburg,
+        Germany and F. Hoffmann-La-Roche Ltd., Basel, Switzerland."
+     In scientific literature or written documentation, cite at least
+     one of the following publications:
+     1. Schärfer, C., Schulz-Gasch, T., Ehrlich, H.C., Guba, W., Rarey, M.,
+        Stahl, M. (2013). Torsion Angle Preferences in Drug-like Chemical
+        Space: A Comprehensive Guide. Journal of Medicinal Chemistry, 56
+        (6):2016-28.
+     2. Guba, W., Meyder, A., Rarey, M., and Hert, J. (2015). Torsion
+        Library Reloaded: A New Version of Expert-Derived SMARTS Rules
+        for Assessing Conformations of Small Molecules. Journal of
+        Chemical Information and Modeling, DOI: acs.jcim.5b00522
+
+     Version 2.1: Manual revision of a few patterns based on frequently observed
+        torsion violations (performed by W.Guba, Roche)
+-->
