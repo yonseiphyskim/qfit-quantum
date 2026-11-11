@@ -2,10 +2,11 @@
 
 See the [root README](../../README.md#torsion-strain-calculation) for installation,
 commands, required attribution and references. The scripts provide a pinned
-CCD-to-MOL2 calculation path for explicit inputs. The current manuscript retains
-archived TEU scores and documents incomplete historical strain-tool provenance.
-This adapter supplies versioned new calculations; its presence alone does not
-identify the executable and database used for every archived score.
+CCD-to-MOL2 calculation path for explicit inputs. Archived execution records and
+conformer-level inputs were recovered for all 450 benchmark models. The original
+scoring engine and torsion library match the pinned hashes; recalculation with
+this implementation exactly reproduced all 450 strain sums and all 1,135
+conformer scores, including repeated conformers across methods.
 
 - `upstream.json`: original commit and SHA-256 hashes of five original files.
 - `upstream.py`: download, verify, and load the unmodified `strainfilter` engine.

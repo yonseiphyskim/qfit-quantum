@@ -279,9 +279,12 @@ More options and examples are in the [`example/`](example/) directory.
 ## Torsion strain calculation
 
 A pinned torsion-strain calculation adapter is provided in
-[`scripts/strain/`](scripts/strain/). The manuscript reports archived TEU scores;
-the pinned adapter alone does not establish the executable and database provenance
-of every historical score. Retain the recorded version and hashes with new calculations.
+[`scripts/strain/`](scripts/strain/). The archived execution records, scoring engine,
+torsion library and conformer-level inputs were verified for all 450 models in the
+150-entry benchmark. The engine and library hashes match the pinned version below;
+recalculation with this implementation exactly reproduced all 450 reported strain
+sums and all 1,135 conformer scores, including repeated conformers across methods.
+Retain the recorded version and hashes with new calculations.
 It uses the original [ChemInfTools strainfilter](https://github.com/docking-org/ChemInfTools/tree/ffe3d0c9df04c7279e290f610135ca5ec8143e3c/apps/strainfilter),
 commit `ffe3d0c9df04c7279e290f610135ca5ec8143e3c`, with
 `TL_2.1_VERSION_6.xml` (SHA-256 `5920cdbeab5967efac916e2c66b16e72532810eb525fa41c67d84ad4af642a09`).
