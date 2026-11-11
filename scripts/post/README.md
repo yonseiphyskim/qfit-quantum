@@ -18,7 +18,9 @@ qfit_final_refine_cryoem_ligand.sh map.map 1.9 ligand.cif other_residues.cif
 
 The default inputs are `multiconformer_ligand_bound_with_protein.pdb` and
 `multiconformer_ligand_only.pdb`. The X-ray wrapper accepts explicit model/ligand
-arguments and observation/free-flag labels; inspect its usage for these options.
+arguments and an optional `--BDC` value. Observation and free-flag labels are
+automatically detected from the MTZ; this wrapper has no explicit label override.
+Prepare unambiguous input columns before invoking it.
 Record the Phenix version and actual settings. The cryo-EM ligand wrapper uses
 five cycles, electron scattering and automatic weight search, followed by the
 archived qFit occupancy cull and minimal target-ligand rounding repair.

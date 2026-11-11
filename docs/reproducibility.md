@@ -40,7 +40,7 @@ extraction and the distinction between ligand evaluation and other utilities.
 ## Refinement
 
 Use a fresh working directory with copies of input models and reflections.
-The published protocol specifies Phenix 1.21.2-5419; recent local checks used
+The archived benchmark described in the current manuscript used Phenix
 2.1-6048. Record the actual version with each result.
 `qfit_final_refine_ligand.sh` now honors custom model/ligand arguments, passes
 selected observation and R-free labels, detects legacy versus Phenix 2.x PHIL
@@ -105,3 +105,17 @@ Verified restraint CIFs can be supplied explicitly and must be shared by all met
 Use `evaluate_ligand_models.py` with all three final models for a three-way union
 mask. Report the final occupancy-weighted EDIAm and strain without renormalization.
 The X-ray refinement wrapper retains its existing occupancy cleanup protocol.
+
+## Hybrid request-time policy
+
+The archived benchmark runner explicitly requested
+`ceil(max(3, sampler.min_time_limit(bqm)))` seconds for each BQM. The X-ray
+requests were 3 s for 124 entries, 4 s for five, 5 s for four, 6 s for one and
+7 s for one. Cryo-EM requests were 3 s for eight entries and 4 s for seven.
+
+The current CLI passes `QFIT_DWAVE_TIME_LIMIT` when it is set. Without it, the
+service chooses its default; the CLI does not implement the runner's rounding
+rule automatically. To reproduce the archived schedule, use the run-specific
+recorded request or compute the rule for the actual BQM before submission.
+Do not apply 3 s unconditionally to larger problems. Requested time limits,
+returned server `run_time` and client wall time are separate quantities.

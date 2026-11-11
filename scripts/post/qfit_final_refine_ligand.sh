@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-# This script works with Phenix version 1.21.2.
+# The archived benchmark used Phenix 2.1-6048; reflection PHIL syntax is detected below.
 
 qfit_usage() {
   echo >&2 "Usage:";

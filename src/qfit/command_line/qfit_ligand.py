@@ -25,8 +25,8 @@ def _apply_mode(args, options):
 
     The final occupancy-selection step (Step 5) differs between modes:
 
-    --mode classical  →  CVXPYSolver as qubo_solver
-                         _solve_qubo() runs MIQP (integer programming).
+    --mode classical  →  CVXPYSolver as miqp_solver
+                         finish_selection() calls _solve_miqp().
                          This is the original qfit-3.0 behaviour.
 
     --mode quantum    →  quantum/SA sampler as qubo_solver
@@ -34,10 +34,11 @@ def _apply_mode(args, options):
                          This is the qfit-quantum contribution.
 
     Both modes share Steps 1-4 (conformer generation, filtering, QP scoring,
-    spatial refinement) and only differ in the qubo_solver backend used in
-    the final _solve_qubo() call.
+    spatial refinement). finish_selection() dispatches to _solve_miqp() or
+    _solve_qubo() according to the selected mode.
 
-    Advanced users can still override --qp-solver / --qubo-solver directly.
+    Quantum mode accepts --qp-solver / --qubo-solver overrides. Classical
+    mode selects the default QP solver and CVXPYSolver for MIQP.
     """
     mode = getattr(args, "mode", "classical")
     # Resolve this before checkpoint restore as well as fresh candidate generation.

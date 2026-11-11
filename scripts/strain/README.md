@@ -1,9 +1,11 @@
-# Reproduce benchmark torsion strain
+# Torsion strain calculation
 
 See the [root README](../../README.md#torsion-strain-calculation) for installation,
-commands, required attribution and references. The scripts here provide the exact
-CCD-to-MOL2 calculation path used in the revised ligand benchmark, with explicit
-input paths replacing local campaign folders and queues.
+commands, required attribution and references. The scripts provide a pinned
+CCD-to-MOL2 calculation path for explicit inputs. The current manuscript retains
+archived TEU scores and documents incomplete historical strain-tool provenance.
+This adapter supplies versioned new calculations; its presence alone does not
+identify the executable and database used for every archived score.
 
 - `upstream.json`: original commit and SHA-256 hashes of five original files.
 - `upstream.py`: download, verify, and load the unmodified `strainfilter` engine.

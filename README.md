@@ -24,8 +24,23 @@ Implementation details for map scaling, QUBO coefficient construction, penalty w
 
 > **Scope.** This repository is intentionally limited to **ligand** multiconformer modeling (X-ray and cryo-EM). Full-protein modeling with `qfit_protein` is outside the scope of this repository: it is not part of the ligand benchmark described here. For protein-level multiconformer modeling, see the original [qFit-3.0 repository](https://github.com/ExcitedStates/qfit-3.0).
 
+## Manuscript scope
+
+The current manuscript is **QUBO-Based Conformer Selection for Multiconformer
+Ligand Modeling**. It compares MIQP, SA-QUBO and Hybrid-QUBO on 135 X-ray
+entries and a separate 15-entry cryo-EM series, with shared candidate checkpoints.
+Both modalities use Kmax=3, a 0.2 selection threshold and ligand BIC disabled.
+Selection penalties are finite; the final positive-occupancy ensemble can exceed
+three conformers. Evaluation uses one three-model union mask per entry.
+
+Representative contact analyses concern 3O57 and 5L9Q in the main text, with
+4YQ9 and 6F4B in the SI. The examples directory contains CLI demonstrations.
+For benchmark Hybrid request timing, see [the reproduction guide](docs/reproducibility.md#hybrid-request-time-policy).
+
 ## Citation
 
+The published v1 citation below retains its bibliographic title. The manuscript
+scope and example descriptions above refer to the current revision.
 If you use qFit-Quantum, please cite:
 
 > **QUBO-Based Conformer Selection with Quantum-Classical Hybrid Optimization for Multiconformer Ligand Modeling**
@@ -161,7 +176,8 @@ qfit_ligand map.mtz structure.pdb A,1001 -sm 'SMILES' --mode quantum
 qfit_ligand map.mtz structure.pdb A,1001 -sm 'SMILES'
 ```
 
-Advanced users can override the underlying solver directly:
+Quantum-mode users can select the underlying solvers below. Classical mode
+selects the default QP solver and CVXPYSolver for MIQP:
 
 ```bash
 --qp-solver CVXPYSolver      # continuous QP backend (Step 3)
@@ -262,7 +278,10 @@ More options and examples are in the [`example/`](example/) directory.
 
 ## Torsion strain calculation
 
-The benchmark calculation is provided in [`scripts/strain/`](scripts/strain/).
+A pinned torsion-strain calculation adapter is provided in
+[`scripts/strain/`](scripts/strain/). The manuscript reports archived TEU scores;
+the pinned adapter alone does not establish the executable and database provenance
+of every historical score. Retain the recorded version and hashes with new calculations.
 It uses the original [ChemInfTools strainfilter](https://github.com/docking-org/ChemInfTools/tree/ffe3d0c9df04c7279e290f610135ca5ec8143e3c/apps/strainfilter),
 commit `ffe3d0c9df04c7279e290f610135ca5ec8143e3c`, with
 `TL_2.1_VERSION_6.xml` (SHA-256 `5920cdbeab5967efac916e2c66b16e72532810eb525fa41c67d84ad4af642a09`).

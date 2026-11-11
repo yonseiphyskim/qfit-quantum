@@ -5,8 +5,9 @@ the ligand multiconformer modeling workflow of qFit-Quantum. Each example reuses
 standard pipeline described in the [root README](../README.md); they differ only in the
 type of input map (X-ray composite omit map vs. cryo-EM map).
 
-The three examples correspond to the case studies highlighted in the accompanying paper
-(Fig. 7 and Fig. 8). The deposited PDB coordinates are included in this repository;
+These three cases demonstrate input preparation and CLI usage. They are not the
+representative contact-analysis figures in the current manuscript. The deposited
+PDB coordinates are included in this repository;
 precomputed X-ray MTZ maps are included, while the cryo-EM map is downloaded
 from EMDB as noted below.
 
@@ -19,9 +20,9 @@ from EMDB as noted below.
 
 | Case  | Method  | PDB file                          | Ligand | Chain | Residue | Notes                                  |
 |-------|---------|-----------------------------------|--------|-------|---------|----------------------------------------|
-| 7L0K  | X-ray   | `qfit_ligand_example/7L0K.pdb`    | XE7    | A     | 1001    | Paper Fig. 7A                          |
-| 2VWX  | X-ray   | `qfit_ligand_example/2VWX.pdb`    | 7X4    | A     | 1889    | Paper Fig. 7B                          |
-| 8P78  | Cryo-EM | `qfit_cryoem_example/8P78.pdb`    | 1QK    | J     | 401     | Paper Fig. 8; map EMD-17521            |
+| 7L0K  | X-ray   | `qfit_ligand_example/7L0K.pdb`    | XE7    | A     | 1001    | X-ray CLI example                          |
+| 2VWX  | X-ray   | `qfit_ligand_example/2VWX.pdb`    | 7X4    | A     | 1889    | X-ray CLI example                          |
+| 8P78  | Cryo-EM | `qfit_cryoem_example/8P78.pdb`    | 1QK    | J     | 401     | CLI example; map EMD-17521            |
 
 For each case, you will need:
 - The deposited PDB file (included in this repository).
@@ -35,7 +36,7 @@ candidate arrays. These examples demonstrate input preparation and mode selectio
 not automatic reconstruction of the paired benchmark. Evaluate the three final
 models together with [evaluate_ligand_models.py](../scripts/post/README.md).
 
-## 1. X-ray example — 7L0K (paper Fig. 7A)
+## 1. X-ray example — 7L0K
 
 PDB 7L0K provides an X-ray ligand modeling example. The commands below demonstrate
 the CLI; the selected ensemble depends on the actual inputs and saved candidate pool.
@@ -82,7 +83,7 @@ The main output is `multiconformer_ligand_bound_with_protein.pdb`.
 qfit_final_refine_ligand.sh 7L0K-sf.mtz
 ```
 
-## 2. X-ray example — 2VWX (paper Fig. 7B)
+## 2. X-ray example — 2VWX
 
 PDB 2VWX provides a second X-ray ligand modeling example.
 
@@ -107,7 +108,7 @@ qfit_ligand 2VWX_composite_omit_map.mtz 2VWX.pdb A,1889 \
 qfit_final_refine_ligand.sh 2VWX-sf.mtz
 ```
 
-## 3. Cryo-EM example — 8P78 (paper Fig. 8)
+## 3. Cryo-EM example — 8P78
 
 PDB 8P78 is the cryo-EM case study, in which the inhibitor dinaciclib (ligand code 1QK)
 is bound to the CDK-activating kinase (CAK). The reported resolution is 1.9 Å.
@@ -156,11 +157,11 @@ A few `qfit_ligand` flags appear in multiple examples above:
   for X-ray (read from the MTZ header by default).
 - `-sm '<SMILES>'` — ligand SMILES with explicit stereochemistry where deposited.
 - `-nc <N>` — number of sampled ligand conformers (default 5,000 for ligands with
-  fewer than 25 heavy atoms, 7,000 otherwise).
+  at most 25 ligand atoms, 7,000 otherwise).
 - `-em` — electron scattering for cryo-EM maps.
 - `-em_lig` — separate preset reducing Kmax to 2.
 - `--mode quantum --qubo-solver SASolver` — CPU SA, seed 1729, 128 reads, 2000 sweeps.
-- `-p` — enables parallel execution.
+- `-p <N>` — number of parallel threads (for example, `-p 4`).
 
 For the full option list, run `qfit_ligand --help`.
 
@@ -169,4 +170,5 @@ For the full option list, run `qfit_ligand --help`.
 For all three examples, the primary output is `multiconformer_ligand_bound_with_protein.pdb`,
 which contains the selected ligand conformers with refined occupancies. The final
 refinement step produces the corresponding reciprocal-space (X-ray) or real-space
-(cryo-EM) refined coordinate and map files used in the paper benchmark.
+(cryo-EM) refined outputs for the supplied inputs. Reproducing archived benchmark models
+requires their run-specific inputs, settings and candidate checkpoints.
