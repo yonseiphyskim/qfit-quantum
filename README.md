@@ -27,14 +27,20 @@ Implementation details for map scaling, QUBO coefficient construction, penalty w
 ## Manuscript scope
 
 The current manuscript is **QUBO-Based Conformer Selection for Multiconformer
-Ligand Modeling**. It compares MIQP, SA-QUBO and Hybrid-QUBO on 135 X-ray
-entries and a separate 15-entry cryo-EM series, with shared candidate checkpoints.
+Ligand Modeling**. It compares MIQP (qFit-ligand) with SA-QUBO and Hybrid-QUBO
+(Quantum-qFit) on 135 X-ray entries and a separate 15-entry cryo-EM series,
+with shared candidate checkpoints.
 Both modalities use Kmax=3, a 0.2 selection threshold and ligand BIC disabled.
-Selection penalties are finite; the final positive-occupancy ensemble can exceed
-three conformers. Evaluation uses one three-model union mask per entry.
+MIQP imposes the selection limits as hard constraints. QUBO uses finite penalties,
+so its final positive-occupancy ensemble can exceed three conformers.
+RSCC uses one three-model union mask per entry.
 
-Representative contact analyses concern 3O57 and 5L9Q in the main text, with
-4YQ9 and 6F4B in the SI. The examples directory contains CLI demonstrations.
+Figure 3 shows the geometry-based contact screen across the X-ray cohort and
+labels 3O57 and 5L9Q. The manuscript refers readers to the Supporting Information
+for representative residue-level PLIP profiles.
+The [CLI examples](example/README.md) use the benchmark input structures and
+case-specific sampling settings. Replaying the reported selections requires
+the saved candidate checkpoints from the manuscript's reproduction package.
 For benchmark Hybrid request timing, see [the reproduction guide](docs/reproducibility.md#hybrid-request-time-policy).
 
 ## Citation
@@ -202,22 +208,24 @@ qfit_ligand [COMPOSITE_OMIT_MAP_FILE] [PDB_FILE] [SELECTION] -sm [SMILES] --mode
 Example (PDB: 7L0K, classical mode):
 
 ```bash
-qfit_ligand 7L0K_composite_omit_map.mtz \
+qfit_ligand example/qfit_ligand_example/7L0K_composite_omit_map.mtz \
   example/qfit_ligand_example/7L0K.pdb A,1001 \
-  -sm 'Cc1c(c[nH]c1C(=O)N[C@H](C)c2cc([nH]n2)C(=O)N)Cc3ccc(nc3)C(F)(F)F' \
-  -nc 7000 --mode classical
+  -sm 'Cc1c(c[nH]c1C(=O)NC(C)c2cc([nH]n2)C(=O)N)Cc3ccc(nc3)C(F)(F)F' \
+  -nc 10000 -p 8 --mode classical -d 7L0K-miqp
 ```
 
 Example (PDB: 7L0K, quantum mode):
 
 ```bash
-qfit_ligand 7L0K_composite_omit_map.mtz \
+qfit_ligand example/qfit_ligand_example/7L0K_composite_omit_map.mtz \
   example/qfit_ligand_example/7L0K.pdb A,1001 \
-  -sm 'Cc1c(c[nH]c1C(=O)N[C@H](C)c2cc([nH]n2)C(=O)N)Cc3ccc(nc3)C(F)(F)F' \
-  -nc 7000 --mode quantum
+  -sm 'Cc1c(c[nH]c1C(=O)NC(C)c2cc([nH]n2)C(=O)N)Cc3ccc(nc3)C(F)(F)F' \
+  -nc 10000 -p 8 --mode quantum -d 7L0K-hybrid
 ```
 
-The structure-factor file for 7L0K can be downloaded from RCSB; see [`example/README.md`](example/README.md) for the full step-by-step instructions, including how to generate the composite omit map.
+The included 7L0K composite omit map is the benchmark selection input.
+The [example instructions](example/README.md) also cover obtaining the
+observed structure factors for refinement.
 
 ### Ligand modeling (cryo-EM)
 
@@ -232,7 +240,7 @@ Example (PDB: 8P78, map: EMD-17521):
 ```bash
 qfit_ligand emd_17521.map \
   example/qfit_cryoem_example/8P78.pdb J,401 \
-  -sm 'CCc1cnn2c1nc(cc2NCc3ccc[n+](c3)O)N4CCCC[C@H]4CCO' -r 1.9 -em --mode quantum
+  -sm 'CCc1cnn2c1nc(cc2NCc3ccc[n+](c3)O)N4CCCC[C@H]4CCO' -nc 5000 -p 1 -r 1.9 -em --mode quantum
 ```
 
 The cryo-EM map can be downloaded from [EMDB (EMD-17521)](https://www.ebi.ac.uk/emdb/EMD-17521).
