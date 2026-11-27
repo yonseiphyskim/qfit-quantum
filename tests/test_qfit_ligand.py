@@ -121,8 +121,9 @@ class TestQFitLigand(QfitLigandRunner):
             mtz_file_name="3NM0_composite_omit_map.mtz",
             selection="A,800",
             smiles="C[C@H]1C[C@H](N=C(C1)N)C[C@@H]2CNC[C@@H]2OCCNCC(c3ccccc3)(F)F",
-            extra_args=["-nc", "100"])
+            extra_args=["-nc", "100", "-d", "3NM0-output"])
         assert qfit_ligand.ligand.natoms == 28
+        assert op.samefile(qfit_ligand.ligand_pdb_file, "3NM0-output/ligand.pdb")
         qfit_ligand.run()
         conformers = qfit_ligand.get_conformers()
         assert len(conformers) >= 2

@@ -247,9 +247,8 @@ def prepare_qfit_ligand(options):
     ligand.altloc = ""
     ligand.q = 1
 
-    # save ligand pdb file to working directory
     os.makedirs(options.directory, exist_ok=True)
-    input_ligand = os.path.join(options.directory, "ligand.pdb")
+    input_ligand = os.path.abspath(os.path.join(options.directory, "ligand.pdb"))
     ligand.tofile(input_ligand)
 
     logger.info("Ligand atoms selected: {natoms}".format(natoms=ligand.natoms))
@@ -270,7 +269,9 @@ def prepare_qfit_ligand(options):
     )  # this should be an option
     xmap.tofile(scaled_fname)
 
-    return QFitLigand(ligand, receptor, xmap, options), chainid, resi, icode, receptor
+    job = QFitLigand(ligand, receptor, xmap, options)
+    job.ligand_pdb_file = input_ligand
+    return job, chainid, resi, icode, receptor
 
 
 def main():
