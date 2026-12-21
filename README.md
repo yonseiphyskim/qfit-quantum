@@ -45,12 +45,8 @@ For benchmark Hybrid request timing, see [the reproduction guide](docs/reproduci
 
 ## Citation
 
-The published v1 citation below retains its bibliographic title. The manuscript
-scope and example descriptions above refer to the current revision.
-If you use qFit-Quantum, please cite:
+If you use qFit-Quantum, please cite the original preprint.
 
-> **QUBO-Based Conformer Selection with Quantum-Classical Hybrid Optimization for Multiconformer Ligand Modeling**
->
 > Jiyun Lee, Haeseong Kim, Junho Lee, Joonsuk Huh  
 > [arXiv:2610.29058v1](https://arxiv.org/abs/2610.29058v1) (2026)
 
