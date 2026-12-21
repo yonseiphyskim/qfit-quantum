@@ -22,8 +22,8 @@ map from EMDB and compare its uncompressed SHA-256 with the value below.
 `N` counts candidates entering discrete selection after filtering.
 Independent CLI runs sample new candidate pools. The paper's paired comparisons
 start all three methods from the same saved candidate checkpoint for each entry.
-Use the reproduction package for those selections. Evaluate the three final
-models together with [evaluate_ligand_models.py](../scripts/post/README.md).
+Evaluate the three final models together with
+[evaluate_ligand_models.py](../scripts/post/README.md).
 
 ## 1. X-ray example — 7L0K
 
@@ -46,7 +46,7 @@ qfit_ligand 7L0K_composite_omit_map.mtz 7L0K.pdb A,1001 \
     -sm 'Cc1c(c[nH]c1C(=O)NC(C)c2cc([nH]n2)C(=O)N)Cc3ccc(nc3)C(F)(F)F' \
     -nc 10000 -p 8 --mode quantum -d 7L0K-hybrid
 
-# Classical MIQP mode — identical to qFit-3.0 (no D-Wave required)
+# Classical MIQP mode — qFit-3.0 formulation (no D-Wave required)
 qfit_ligand 7L0K_composite_omit_map.mtz 7L0K.pdb A,1001 \
     -sm 'Cc1c(c[nH]c1C(=O)NC(C)c2cc([nH]n2)C(=O)N)Cc3ccc(nc3)C(F)(F)F' \
     -nc 10000 -p 8 --mode classical -d 7L0K-miqp

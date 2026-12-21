@@ -2,9 +2,15 @@
 
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 
-**qFit-Quantum** is an extension of [qFit](https://github.com/ExcitedStates/qfit-3.0) that replaces the classical Mixed-Integer Quadratic Programming (MIQP) occupancy solver with a Quadratic Unconstrained Binary Optimization (QUBO) formulation, solved with D-Wave's quantum–classical hybrid service or its CPU simulated-annealing sampler.
+**qFit-Quantum** implements **Quantum-qFit**, the ligand conformer selection
+method described in the [manuscript](#manuscript-scope). It extends
+[qFit](https://github.com/ExcitedStates/qfit-3.0) to study how the choice of
+ligand conformers and their occupancies affects modeled protein–ligand contacts.
 
-qFit is a suite of programs for modeling multiconformer protein structures from X-ray crystallography and cryo-EM density maps. In the multiconformer optimization pipeline, choosing which candidate conformers to include and assigning their occupancies is a discrete combinatorial problem. qFit-Quantum reformulates this final selection step as a QUBO and submits it to a quantum-annealing hybrid solver, providing a quantum-compatible backend for ligand multiconformer modeling.
+The software supports three ways to select conformers from X-ray or cryo-EM
+density maps. The classical workflow uses mixed-integer quadratic programming
+(MIQP). Quantum-qFit uses a quadratic unconstrained binary optimization (QUBO)
+formulation with either CPU simulated annealing or D-Wave's hybrid service.
 
 ## What's Different from qFit-3.0
 
@@ -35,12 +41,13 @@ MIQP imposes the selection limits as hard constraints. QUBO uses finite penaltie
 so its final positive-occupancy ensemble can exceed three conformers.
 RSCC uses one three-model union mask per entry.
 
-Figure 3 shows the geometry-based contact screen across the X-ray cohort and
-labels 3O57 and 5L9Q. The manuscript refers readers to the Supporting Information
-for representative residue-level PLIP profiles.
+Figure 3 shows the geometry-based contact screen across all 135 X-ray entries.
+Figure 4 examines the 4YQ9 TrmD complex using the Protein–Ligand Interaction
+Profiler (PLIP). Sections S5 and S9 of the Supporting Information describe
+the two analyses and the accompanying data archive.
+
 The [CLI examples](example/README.md) use the benchmark input structures and
-case-specific sampling settings. Replaying the reported selections requires
-the saved candidate checkpoints from the manuscript's reproduction package.
+case-specific sampling settings.
 For benchmark Hybrid request timing, see [the reproduction guide](docs/reproducibility.md#hybrid-request-time-policy).
 
 ## Citation
@@ -68,11 +75,19 @@ Because this software also relies on D-Wave Ocean tools, please cite the relevan
 For a tested Linux container, offline tests, and VS Code setup, see
 [Docker and compatibility tests](docs/docker.md).
 
-### 1. Clone and create the environment
+### 1. Install from the code ZIP or GitHub
+
+If you have the code ZIP, extract it and open a terminal in the folder
+containing `environment.yml`. To get the source from GitHub, run
 
 ```bash
 git clone https://github.com/yonseiphyskim/qfit-quantum.git
 cd qfit-quantum
+```
+
+From the source folder, create the environment and install qFit-Quantum.
+
+```bash
 mamba env create -f environment.yml
 mamba activate qfit-quantum
 pip install .
@@ -161,14 +176,18 @@ Use `--mode` to choose MIQP or QUBO and `--qubo-solver` to select the QUBO sampl
 
 | `--mode` | Final selection step | Backend | Description |
 |---|---|---|---|
-| `classical` **(default)** | MIQP | CVXPY + SCIP | Original qfit-3.0 behaviour (integer programming) |
+| `classical` **(default)** | MIQP | CVXPY + SCIP | Uses ECOS_BB as a fallback if SCIP is unavailable or fails |
 | `quantum` | QUBO | D-Wave LeapHybridSampler | Hybrid QUBO annealing |
 | `quantum` with `--qubo-solver SASolver` | QUBO | D-Wave CPU SimulatedAnnealingSampler | Seed 1729, 128 reads, 2000 sweeps |
 
-The modes use the same preceding pipeline (conformer generation, continuous QP scoring, spatial refinement). The benchmark reuses the same saved candidate arrays for each method; separate CLI runs do not by themselves guarantee identical stochastic candidate pools.
+All 150 benchmark MIQP runs used SCIP. To verify the backend for a new run,
+look for `MIQP solved with SCIP (status: optimal)` in `qfit_ligand.log`.
+The three workflows share conformer generation, continuous QP scoring and
+spatial refinement. The benchmark reused the same saved candidate arrays
+for each method. Independent CLI runs can sample different candidate pools.
 
 ```bash
-# Classical mode — identical to qfit-3.0 MIQP (default)
+# Classical mode — qFit-3.0 MIQP formulation (default)
 qfit_ligand map.mtz structure.pdb A,1001 -sm 'SMILES' --mode classical
 
 # Quantum mode — QUBO via D-Wave LeapHybridSampler
@@ -273,10 +292,10 @@ python scripts/post/evaluate_ligand_models.py --map map.map --resolution 1.9 --e
 ```
 
 `RSCC_common_mask` is the primary score; individual-mask RSCC is also retained.
-EDIA uses the final occupancies. Optional `--strain NAME=JSON` inputs require
-`method`, `library_version`, `unit` and per-altloc `energies`; aggregation is
-`sum(occupancy * strain)` without renormalization. Torsion-library TEU values
-retain their TEU unit.
+EDIA uses the final occupancies. For optional `--strain NAME=JSON` inputs,
+use the [strain adapter](#torsion-strain-calculation) on each final PDB with
+the same `--selection`. The evaluator checks `pdb_sha256` and `selection`
+before computing `sum(occupancy * strain)` in TEU without renormalization.
 
 More options and examples are in the [`example/`](example/) directory.
 
