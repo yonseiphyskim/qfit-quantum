@@ -15,7 +15,8 @@ dependencies:
   - ecos>=2,<3
   - cvxopt
   - tqdm
-  - cctbx-base
+  # Match the benchmark environment used to reproduce the reference maps.
+  - cctbx-base=2026.4
   - rdkit
   - molmass
   - dimod
