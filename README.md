@@ -26,8 +26,8 @@ Implementation details for map scaling, QUBO coefficient construction, penalty w
 
 ## Manuscript scope
 
-The current manuscript is **QUBO-Based Conformer Selection for Multiconformer
-Ligand Modeling**. It compares MIQP (qFit-ligand) with SA-QUBO and Hybrid-QUBO
+The current manuscript is **Conformer selection shapes protein–ligand contact interpretation: a QUBO-based framework**.
+It compares MIQP (qFit-ligand) with SA-QUBO and Hybrid-QUBO
 (Quantum-qFit) on 135 X-ray entries and a separate 15-entry cryo-EM series,
 with shared candidate checkpoints.
 Both modalities use Kmax=3, a 0.2 selection threshold and ligand BIC disabled.
