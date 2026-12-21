@@ -58,7 +58,11 @@ Calculate strain with the [pinned strain adapter](../strain/README.md), then add
 --strain sa=sa_strain/strain.json
 ```
 
-All models must use the same strain method, library and unit. The primary strain
+Both evaluation commands check each strain JSON against the original PDB's
+`pdb_sha256` and the exact `--selection` string. This also applies when using
+`--ignore-anisou`. If either field is missing or differs, regenerate the JSON
+from the matching final PDB. Moving a file leaves its checksum unchanged.
+All models must use the same `method`, `library_version` and `unit`. The primary strain
 is the sum of final occupancy times conformer strain, in TEU. A two-method study
 may use the same models CLI with two `--model` arguments; the resulting union mask
 then belongs to that two-model comparison. `evaluate_ligand_pair.py` remains the

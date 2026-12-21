@@ -58,13 +58,51 @@ def occupancy_weighted_strain(ligand, energies):
             'aggregation': 'sum of refined occupancy times conformer strain; no renormalization'}
 
 
-def evaluate_models(mapfile, models, selection, label='2FOFCWT,PH2FOFCWT', edia=False, resolution=None, ignore_anisou=False, em=False):
+def evaluate_strains(sources, ligands, inputs, selection):
+    """Bind each score to the original PDB and site before comparing models."""
+    if set(sources) != set(ligands):
+        raise ValueError('Provide strain inputs for every model')
+    scores = {}
+    signatures = set()
+    for name, source in sources.items():
+        path = Path(source)
+        raw = path.read_bytes()
+        payload = json.loads(raw)
+        if payload.get('pdb_sha256') != inputs[name]['sha256']:
+            raise ValueError(f'{name} strain file {path} has a missing or mismatched pdb_sha256')
+        if payload.get('selection') != selection:
+            raise ValueError(f'{name} strain file {path} must match selection {selection}')
+        if payload.get('status', 'success') != 'success':
+            raise ValueError(f'{name} strain file {path} reports unsuccessful scoring')
+        metadata = {key: payload.get(key) for key in ('method', 'library_version', 'unit')}
+        if not all(isinstance(v, str) and v.strip() for v in metadata.values()):
+            raise ValueError(f'{name} strain input requires method, library_version and unit')
+        signatures.add(tuple(metadata.values()))
+        score = occupancy_weighted_strain(ligands[name], payload['energies'])
+        score.update(metadata)
+        score['provenance'] = {
+            'path': str(path.resolve()), 'sha256': hashlib.sha256(raw).hexdigest(),
+            'pdb_sha256': payload['pdb_sha256'], 'selection': selection, **metadata,
+        }
+        scores[name] = score
+    if len(signatures) > 1:
+        raise ValueError('Strain method, library and units must match across models')
+    return scores
+
+
+def evaluate_models(mapfile, models, selection, label='2FOFCWT,PH2FOFCWT', edia=False, resolution=None, ignore_anisou=False, em=False, strain_sources=None):
     if len(models) < 2:
         raise ValueError("Provide at least two named models")
     structures = [read_structure(p, ignore_anisou) for p in models.values()]
     ligands = [select_ligand(s, selection) for s in structures]
     if any(set(ligands[0].resn) != set(ligand.resn) for ligand in ligands[1:]):
         raise ValueError('Ligand identities differ')
+    inputs = {name: {'path': str(Path(path).resolve()),
+                     'sha256': hashlib.sha256(Path(path).read_bytes()).hexdigest()}
+              for name, path in models.items()}
+    strains = {}
+    if strain_sources:
+        strains = evaluate_strains(strain_sources, dict(zip(models, ligands)), inputs, selection)
     footprint = ligands[0]
     for ligand in ligands[1:]:
         footprint = footprint.combine(ligand)
@@ -72,13 +110,17 @@ def evaluate_models(mapfile, models, selection, label='2FOFCWT,PH2FOFCWT', edia=
     MapScaler(xmap, em=em).scale(footprint, radius=1.5)
     local_map = xmap.extract(footprint.coor, padding=8)
     validator = Validator(local_map, local_map.resolution, '.', em=em)
+    inputs['map'] = {'path': str(Path(mapfile).resolve()),
+                     'sha256': hashlib.sha256(Path(mapfile).read_bytes()).hexdigest()}
     result = {'map_modality': 'cryo-EM' if em else 'X-ray', 'selection': selection, 'labels': label, 'ignore_anisou': ignore_anisou,
               'method': 'one common map, jointly scaled and extracted; both union and individual ligand masks recorded',
-              'inputs': {key: {'path': str(Path(p).resolve()), 'sha256': hashlib.sha256(Path(p).read_bytes()).hexdigest()} for key,p in [('map', mapfile), *models.items()]}}
+              'inputs': inputs}
     for name, structure, ligand in zip(models, structures, ligands):
         result[name] = {'atom_count': len(ligand.coor), 'altlocs': sorted(set(str(x) for x in ligand.altloc)),
                         'RSCC_common_mask': float(validator.rscc(ligand, mask_structure=footprint)),
                         'RSCC_individual_mask': float(validator.rscc(ligand))}
+        if strains:
+            result[name]['strain'] = strains[name]
         if edia:
             if resolution is None:
                 raise ValueError('Explicit --resolution is required for EDIA')
@@ -98,11 +140,14 @@ def evaluate_models(mapfile, models, selection, label='2FOFCWT,PH2FOFCWT', edia=
     return result
 
 
-def evaluate(mapfile, classical, quantum, selection, label='2FOFCWT,PH2FOFCWT', edia=False, resolution=None, ignore_anisou=False, em=False):
+def evaluate(mapfile, classical, quantum, selection, label='2FOFCWT,PH2FOFCWT', edia=False, resolution=None, ignore_anisou=False, em=False, strain_sources=None):
     result = evaluate_models(mapfile, dict(classical=classical, quantum=quantum),
-                             selection, label, edia, resolution, ignore_anisou, em)
+                             selection, label, edia, resolution, ignore_anisou, em, strain_sources)
     result['delta_RSCC_common_mask'] = result['quantum']['RSCC_common_mask']-result['classical']['RSCC_common_mask']
     result['delta_RSCC_individual_mask'] = result['quantum']['RSCC_individual_mask']-result['classical']['RSCC_individual_mask']
+    if strain_sources:
+        result['delta_strain'] = (result['quantum']['strain']['occupancy_weighted_strain']
+                                  - result['classical']['strain']['occupancy_weighted_strain'])
     return result
 
 
@@ -122,19 +167,11 @@ def main():
         parser.error('Provide per-conformer strain inputs for both models')
     if Path(args.output).exists():
         parser.error('Output already exists; choose a new path')
-    result=evaluate(args.map,args.classical,args.quantum,args.selection,args.label,args.edia,args.resolution,args.ignore_anisou,args.em)
+    strain_sources = None
     if args.classical_strain_json:
-        for name, model, source in [('classical',args.classical,args.classical_strain_json),
-                                    ('quantum',args.quantum,args.quantum_strain_json)]:
-            payload=json.loads(Path(source).read_text())
-            if not payload.get('method') or not payload.get('library_version'):
-                raise ValueError('Strain input must identify method and library_version')
-            ligand=select_ligand(read_structure(model,args.ignore_anisou),args.selection)
-            result[name]['strain']=occupancy_weighted_strain(ligand,payload['energies'])
-            result[name]['strain']['provenance']={'path':str(Path(source).resolve()),
-                'sha256':hashlib.sha256(Path(source).read_bytes()).hexdigest(),
-                'method':payload['method'],'library_version':payload['library_version']}
-        result['delta_strain']=result['quantum']['strain']['occupancy_weighted_strain']-result['classical']['strain']['occupancy_weighted_strain']
+        strain_sources = {'classical': args.classical_strain_json, 'quantum': args.quantum_strain_json}
+    result = evaluate(args.map, args.classical, args.quantum, args.selection, args.label,
+                      args.edia, args.resolution, args.ignore_anisou, args.em, strain_sources)
     with open(args.output,'x') as handle:
         json.dump(result,handle,indent=2,allow_nan=False)
 

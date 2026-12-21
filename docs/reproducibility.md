@@ -77,8 +77,9 @@ to 100. SA uses seed1729, 128 reads and 2000 sweeps in one call.
 The paired evaluator already uses one common map, combined-footprint scaling,
 and a common extracted map volume for RSCC, and the same EDIA implementation
 for both final models. It additionally supports `--classical-strain-json` and
-`--quantum-strain-json`: each JSON must contain `method`, `library_version`, and
-`energies` mapping every final altloc to its torsion-library score in its declared unit.
+`--quantum-strain-json`. Each JSON must identify the final PDB by `pdb_sha256`
+and match the requested `selection`. Both evaluators require a common `method`,
+`library_version` and `unit`, and an `energies` entry for each final altloc.
 Strain is summed using the actual final PDB conformer occupancies. Shared atoms
 do not become another conformer, missing or extra altlocs are errors, and no
 minimum or silent renormalization is substituted. These inputs must come from
