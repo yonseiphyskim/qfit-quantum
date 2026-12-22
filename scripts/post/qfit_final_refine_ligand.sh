@@ -7,7 +7,7 @@ qfit_usage() {
   echo >&2 "  $0 mapfile.mtz [multiconformer_ligand_bound_with_protein.pdb] [multiconformer_ligand_only.pdb] [--BDC BDC_value]";
   echo >&2 "";
   echo >&2 "mapfile.mtz, multiconformer_ligand_bound_with_protein.pdb, and multiconformer_ligand_only.pdb MUST exist in this directory.";
-  echo >&2 "Outputs will be written to mapfile_qFit.{pdb|mtz|log}.";
+  echo >&2 "Outputs will be written to mapfile_qFit_ligand.{pdb|mtz|log}.";
   exit 1;
 }
 

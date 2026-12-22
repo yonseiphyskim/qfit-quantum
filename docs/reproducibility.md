@@ -4,6 +4,12 @@ Record the source revision, candidate checkpoint, input hashes, solver settings
 and actual Phenix version with every run. The current comparison comprises
 135 X-ray and 15 cryo-EM cases evaluated across classical, hybrid and single-seed SA.
 
+For `5A92_A_1295`, the SA and Hybrid BQM hashes differ. A comparison of the
+retained BQM files found differences in 140 linear biases, with a maximum
+absolute difference of 4.44 × 10⁻¹⁶. The quadratic coefficients and offset
+were identical. The full model comparison includes this entry. Comparisons
+that require matching BQM hashes exclude it.
+
 ## Three-model ligand evaluation
 
 Evaluate all three final models together against one common experimental map:
@@ -39,15 +45,17 @@ extraction and the distinction between ligand evaluation and other utilities.
 
 ## Refinement
 
-Use a fresh working directory with copies of input models and reflections.
-The archived benchmark described in the current manuscript used Phenix
-2.1-6048. Record the actual version with each result.
-`qfit_final_refine_ligand.sh` now honors custom model/ligand arguments, passes
-selected observation and R-free labels, detects legacy versus Phenix 2.x PHIL
-syntax, stops on command failure, and refuses stale final outputs. With modern
-Phenix, missing free flags require preparation of an explicitly recorded free
-set beforehand. It removes atom records below 0.10 after refinement without
-occupancy redistribution. Record the Phenix version, settings and output hashes for each refinement.
+Use a fresh working directory with copies of the input models and reflections.
+The benchmark used Phenix 2.1-6048. Record the Phenix version, settings and
+output hashes for each refinement.
+
+`qfit_final_refine_ligand.sh` accepts custom model and ligand paths, detects
+the Phenix PHIL syntax, and passes the selected observation and R-free labels.
+Use reflections with a recorded free set. The wrapper stops on command failure
+or if any Phenix `*_002.pdb`, `*_002.mtz` or `*_002.log` output already exists.
+After refinement it removes atom records below 0.10 occupancy without
+redistribution. The final copy step can overwrite existing `*_qFit_ligand.pdb`,
+`*_qFit_ligand.mtz` and `*_qFit_ligand.log` files.
 
 ## Distribution and tests
 
@@ -69,7 +77,7 @@ The current QUBO uses a 0.1 occupancy grid and an integer cardinality slack:
 31N+10+Kmax variables. Cardinality penalties can vanish for every count up to
 Kmax. Keep solver responses and configuration alongside each output.
 
-Ligand BIC remains off by default. The revised X-ray and `-em` cryo-EM runs use
+Ligand BIC remains off by default. The X-ray and `-em` cryo-EM benchmarks use
 Kmax=3, the 0.002 QP filter and a 0.2 selection threshold. The QUBO threshold is
 a soft penalty, while classical MIQP enforces its constraints. Penalties default
 to 100. SA uses seed1729, 128 reads and 2000 sweeps in one call.
@@ -94,7 +102,7 @@ context before selection. Saved solver responses can be replayed offline, and
 X-ray refinement can resume in a new attempt directory after interruption.
 Recovery tests cover interruption and retry of Phenix refinement.
 
-For the revised cryo-EM runs use `-em` (electron scattering, Kmax=3).
+For the cryo-EM benchmark use `-em` (electron scattering, Kmax=3).
 `-em_lig` is a separate Kmax=2 preset. Evaluation also requires `--em`.
 The refinement wrapper runs five cycles with automatic weight search and electron
 scattering, then culls non-water residues at occupancy <0.09 using the archived

@@ -72,7 +72,7 @@ shared implementation and a two-model convenience CLI.
 
 Prepare one TSV row per case: case ID, selection, resolution, common map,
 classical PDB, quantum PDB, SA PDB. Use absolute input paths and no header.
-For an X-ray batch, replace the old protein-wide comparison loop with:
+For an X-ray batch, run the following loop.
 
 ```bash
 set -e
@@ -111,5 +111,4 @@ The installed post-processing commands are limited to the two ligand refinement
 wrappers, restraint generation, X-ray occupancy culling, cryo-EM automatic-weight
 recovery and post-processing, conformer extraction, and the model evaluators
 above. `resume_ligand_refinement.py` is run from the checkout as documented in
-the root README. The density, structure and solver libraries and their regression
-tests remain part of the package.
+the root README.

@@ -5,7 +5,7 @@ commands, required attribution and references. The scripts provide a pinned
 CCD-to-MOL2 calculation path for explicit inputs.
 The data archive includes aggregate strain sums and final structures for 450 models.
 A fresh per-conformer calculation requires the upstream engine, torsion library and
-matching CCD files. The packaging checks covered the archived statistics only.
+matching CCD files.
 
 - `upstream.json`: original commit and SHA-256 hashes of five original files.
 - `upstream.py`: download, verify, and load the unmodified `strainfilter` engine.

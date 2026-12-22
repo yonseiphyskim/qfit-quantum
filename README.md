@@ -22,13 +22,13 @@ qFit-Quantum replaces only the final discrete-selection stage with a **QP → QU
 
 2. **Hybrid quantum–classical optimization.** The QP stage is solved classically with [CVXPY](https://www.cvxpy.org); only the final discrete selection is delegated to D-Wave's [LeapHybridSampler](https://docs.dwavesys.com/docs/latest/c_solver_parameters.html), which combines classical decomposition with quantum-annealing subroutines.
 
-3. **Paired benchmark.** The revised comparison uses shared candidate pools for classical MIQP, D-Wave hybrid QUBO and single-seed CPU SA. The QUBO uses an integer cardinality slack, giving `31N+10+Kmax` variables. Counts at or below `Kmax` can incur zero cardinality penalty; higher counts remain possible when the data term outweighs the finite penalty. See [the formulation](docs/qubo_formulation.md).
+3. **Paired benchmark.** The benchmark uses shared candidate pools for classical MIQP, D-Wave hybrid QUBO and single-seed CPU SA. The QUBO uses an integer cardinality slack, giving `31N+10+Kmax` variables. Counts at or below `Kmax` can incur zero cardinality penalty; higher counts remain possible when the data term outweighs the finite penalty. See [the formulation](docs/qubo_formulation.md).
 
 Key code changes are localized to `src/qfit/solvers.py` (QUBO coefficient assembly, D-Wave integration, MIQP port from qfit-3.0) and `src/qfit/qfit.py` (solver dispatch and BIC loop). The `--mode` and `--qubo-solver` options select MIQP, hybrid QUBO or CPU SA (see [Usage](#usage)).
 
 Implementation details for map scaling, QUBO coefficient construction, penalty weights, unary encoding, and slack bit-widths are documented in [docs/qubo_formulation.md](docs/qubo_formulation.md).
 
-> **Scope.** This repository is intentionally limited to **ligand** multiconformer modeling (X-ray and cryo-EM). Full-protein modeling with `qfit_protein` is outside the scope of this repository: it is not part of the ligand benchmark described here. For protein-level multiconformer modeling, see the original [qFit-3.0 repository](https://github.com/ExcitedStates/qfit-3.0).
+> **Scope.** The benchmark covers ligand multiconformer modeling in X-ray and cryo-EM maps. For full-protein modeling, see the original [qFit-3.0 repository](https://github.com/ExcitedStates/qfit-3.0).
 
 ## Manuscript scope
 
@@ -52,9 +52,6 @@ geometry-screen code and feature tables, original PLIP XML reports for the
 four representative entries, and scripts to prepare PLIP inputs, invoke an
 externally installed PLIP, and rebuild the archived analysis tables.
 See its README for exact commands and reproduction limits.
-
-This source package was prepared from the supplied 2026-12-21 source archive
-(identifier `700ca34`).
 
 Use both ZIPs together. The supplied benchmark records do not include the
 original candidate-density arrays, serialized BQMs, or all input maps and
@@ -168,8 +165,6 @@ phenix.composite_omit_map model.pdb data.mtz \
     xray_data.r_free_flags.label="R-free-flags"
 ```
 
-For larger structures (e.g. homodimers, multi-chain asymmetric units), `phenix.composite_omit_map` will create many intermediate `tmp_omit_*` directories — 50–80 is normal for a 700-residue asymmetric unit. The job is not stuck; let it finish.
-
 The post-processing refinement scripts (`scripts/post/qfit_final_refine_ligand.sh`, `qfit_final_refine_cryoem_ligand.sh`) require both Phenix and the qFit conda environment to be active at the same time, and they expect specific input filenames in the current working directory:
 
 ```bash
@@ -259,7 +254,7 @@ observed structure factors for refinement.
 
 ### Ligand modeling (cryo-EM)
 
-For cryo-EM maps, use `-em` for electron scattering and provide the map resolution. The revised runs retain Kmax=3. The separate `-em_lig` preset lowers Kmax to 2 and is not the revised benchmark setting:
+For cryo-EM maps, use `-em` for electron scattering and provide the map resolution. The benchmark uses Kmax=3. Omit the separate `-em_lig` preset, which lowers Kmax to 2.
 
 ```bash
 qfit_ligand [MAP_FILE] [PDB_FILE] [SELECTION] -sm [SMILES] -r [RESOLUTION] -em --mode quantum
@@ -322,10 +317,9 @@ reported ensemble-level strain sums for the 450 final models in the 150-entry
 benchmark, including the 1,135 positive-occupancy conformers. The source package
 pins the engine and torsion library by commit and file hashes. New scoring runs
 require the corresponding ligand CCD inputs and the separately retrieved upstream
-files. The submission packaging checks did not rerun the strain engine; they
-verified the archived aggregate values and paired statistics. Retain the recorded
-version and hashes with new calculations.
-It uses the original [ChemInfTools strainfilter](https://github.com/docking-org/ChemInfTools/tree/ffe3d0c9df04c7279e290f610135ca5ec8143e3c/apps/strainfilter),
+files. Record the version and hashes with each new calculation.
+
+The adapter uses the original [ChemInfTools strainfilter](https://github.com/docking-org/ChemInfTools/tree/ffe3d0c9df04c7279e290f610135ca5ec8143e3c/apps/strainfilter),
 commit `ffe3d0c9df04c7279e290f610135ca5ec8143e3c`, with
 `TL_2.1_VERSION_6.xml` (SHA-256 `5920cdbeab5967efac916e2c66b16e72532810eb525fa41c67d84ad4af642a09`).
 The installer retrieves the original files without modification and verifies every

@@ -5,11 +5,6 @@ the starting PDBs, SMILES and sampling settings recorded in the benchmark.
 The two X-ray composite omit maps are included. For 8P78, download the cryo-EM
 map from EMDB and compare its uncompressed SHA-256 with the value below.
 
-> **Scope.** This repository is intentionally limited to ligand multiconformer modeling.
-> Full-protein modeling with `qfit_protein` is outside the scope of this repository and
-> is not demonstrated here. For protein-level examples, see the original
-> [qFit-3.0 repository](https://github.com/ExcitedStates/qfit-3.0).
-
 ## Summary of provided examples
 
 | Case | Modality | Ligand site | Requested conformers (`-nc`) | Benchmark selection map SHA-256 |
@@ -101,7 +96,7 @@ shasum -a 256 emd_17521.map
 ```
 
 **Step 2. Run `qfit_ligand` with the `-em` flag and an explicit resolution.**
-The `-em` flag selects electron scattering. The revised benchmark keeps Kmax=3:
+The `-em` flag selects electron scattering. The benchmark uses Kmax=3.
 
 ```bash
 # QUBO mode — qFit-Quantum
