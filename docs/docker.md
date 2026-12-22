@@ -5,12 +5,14 @@ On Apple Silicon use amd64 emulation (Docker Desktop or an equivalent engine).
 SCIP 9.1 is unavailable in the conda-forge Linux ARM64 channel, so this is
 not a native ARM64 image.
 
-From the repository root:
+From the extracted submission source or repository root (the source identifier
+below is the one supplied with this ZIP; replace it with the actual full Git
+commit when working from a different checkout):
 
 ```bash
 docker build --platform linux/amd64 \
   --build-arg QFIT_VERSION=0.0.0+local \
-  --build-arg VCS_REF="$(git rev-parse HEAD)" \
+  --build-arg VCS_REF=700ca34 \
   -t qfit-quantum:local .
 docker run --rm --platform linux/amd64 qfit-quantum:local
 docker run --rm --platform linux/amd64 --network none \

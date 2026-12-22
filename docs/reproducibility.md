@@ -109,14 +109,17 @@ The X-ray refinement wrapper retains its existing occupancy cleanup protocol.
 
 ## Hybrid request-time policy
 
-The archived benchmark runner explicitly requested
+The documented archived benchmark runner requested
 `ceil(max(3, sampler.min_time_limit(bqm)))` seconds for each BQM. The X-ray
 requests were 3 s for 124 entries, 4 s for five, 5 s for four, 6 s for one and
 7 s for one. Cryo-EM requests were 3 s for eight entries and 4 s for seven.
 
 The current CLI passes `QFIT_DWAVE_TIME_LIMIT` when it is set. Without it, the
 service chooses its default; the CLI does not implement the runner's rounding
-rule automatically. To reproduce the archived schedule, use the run-specific
+rule automatically. The companion data archive retains returned server runtimes
+and recorded BQM hashes; the original request-time fields and serialized BQM
+coefficients are not available there. The schedule above describes the documented
+historical runner and is not a reconstruction from the returned runtime fields. To reproduce the archived schedule, use the run-specific
 recorded request or compute the rule for the actual BQM before submission.
 Do not apply 3 s unconditionally to larger problems. Requested time limits,
 returned server `run_time` and client wall time are separate quantities.

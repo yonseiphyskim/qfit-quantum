@@ -32,10 +32,12 @@ Implementation details for map scaling, QUBO coefficient construction, penalty w
 
 ## Manuscript scope
 
-The current manuscript is **Conformer selection shapes protein–ligand contact interpretation: a QUBO-based framework**.
+The current manuscript is **QUBO-based ligand conformer selection for protein–ligand contact interpretation**.
 It compares MIQP (qFit-ligand) with SA-QUBO and Hybrid-QUBO
 (Quantum-qFit) on 135 X-ray entries and a separate 15-entry cryo-EM series,
-with shared candidate checkpoints.
+with shared candidate pools. Matching archived candidate hashes are documented
+in the companion data package; the original serialized candidate checkpoints
+are not distributed with these archives.
 Both modalities use Kmax=3, a 0.2 selection threshold and ligand BIC disabled.
 MIQP imposes the selection limits as hard constraints. QUBO uses finite penalties,
 so its final positive-occupancy ensemble can exceed three conformers.
@@ -44,7 +46,20 @@ RSCC uses one three-model union mask per entry.
 Figure 3 shows the geometry-based contact screen across all 135 X-ray entries.
 Figure 4 examines the 4YQ9 TrmD complex using the Protein–Ligand Interaction
 Profiler (PLIP). Sections S5 and S9 of the Supporting Information describe
-the two analyses and the accompanying data archive.
+the two analyses and the accompanying data archive, `Quantum_qFit_Data_20261222_v2.zip`.
+That archive contains the 450 final models, run records, paired statistics,
+geometry-screen code and feature tables, original PLIP XML reports for the
+four representative entries, and scripts to prepare PLIP inputs, invoke an
+externally installed PLIP, and rebuild the archived analysis tables.
+See its README for exact commands and reproduction limits.
+
+This source package was prepared from the supplied 2026-12-21 source archive
+(identifier `700ca34`).
+
+Use both ZIPs together. The supplied benchmark records do not include the
+original candidate-density arrays, serialized BQMs, or all input maps and
+refinement inputs; an exact offline replay of all 150 benchmark entries is
+therefore outside the distributed package's scope.
 
 The [CLI examples](example/README.md) use the benchmark input structures and
 case-specific sampling settings.
@@ -55,7 +70,7 @@ For benchmark Hybrid request timing, see [the reproduction guide](docs/reproduci
 If you use qFit-Quantum, please cite the original preprint.
 
 > Jiyun Lee, Haeseong Kim, Junho Lee, Joonsuk Huh  
-> [arXiv:2610.29058v1](https://arxiv.org/abs/2610.29058v1) (2026)
+> [arXiv:2610.29058](https://arxiv.org/abs/2610.29058) (2026)
 
 Please also cite the original qFit papers:
 
@@ -302,12 +317,14 @@ More options and examples are in the [`example/`](example/) directory.
 ## Torsion strain calculation
 
 A pinned torsion-strain calculation adapter is provided in
-[`scripts/strain/`](scripts/strain/). The archived execution records, scoring engine,
-torsion library and conformer-level inputs were verified for all 450 models in the
-150-entry benchmark. The engine and library hashes match the pinned version below;
-recalculation with this implementation exactly reproduced all 450 reported strain
-sums and all 1,135 conformer scores, including repeated conformers across methods.
-Retain the recorded version and hashes with new calculations.
+[`scripts/strain/`](scripts/strain/). The companion data archive preserves the
+reported ensemble-level strain sums for the 450 final models in the 150-entry
+benchmark, including the 1,135 positive-occupancy conformers. The source package
+pins the engine and torsion library by commit and file hashes. New scoring runs
+require the corresponding ligand CCD inputs and the separately retrieved upstream
+files. The submission packaging checks did not rerun the strain engine; they
+verified the archived aggregate values and paired statistics. Retain the recorded
+version and hashes with new calculations.
 It uses the original [ChemInfTools strainfilter](https://github.com/docking-org/ChemInfTools/tree/ffe3d0c9df04c7279e290f610135ca5ec8143e3c/apps/strainfilter),
 commit `ffe3d0c9df04c7279e290f610135ca5ec8143e3c`, with
 `TL_2.1_VERSION_6.xml` (SHA-256 `5920cdbeab5967efac916e2c66b16e72532810eb525fa41c67d84ad4af642a09`).
@@ -411,3 +428,11 @@ root. `--timeout-seconds` terminates the attempt's process group and records a
 failure. No selection solver is invoked by this runner. Inputs, script or environment
 setup changes require a new output root. Refinement still requires a working
 Phenix installation and the original reflection/free-flag data.
+
+## Verifying this source archive
+
+From the extracted root, use `sha256sum -c PACKAGE_SHA256SUMS.txt` (or an
+equivalent SHA-256 utility) to check the distributed files. The manifest excludes
+itself. The submission packaging checks covered Python source syntax and the
+NumPy QUBO energy identity; full solver, density-map, refinement, and strain
+execution require the environment and external inputs documented above.

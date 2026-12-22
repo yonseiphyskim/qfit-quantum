@@ -2,11 +2,10 @@
 
 See the [root README](../../README.md#torsion-strain-calculation) for installation,
 commands, required attribution and references. The scripts provide a pinned
-CCD-to-MOL2 calculation path for explicit inputs. Archived execution records and
-conformer-level inputs were recovered for all 450 benchmark models. The original
-scoring engine and torsion library match the pinned hashes; recalculation with
-this implementation exactly reproduced all 450 strain sums and all 1,135
-conformer scores, including repeated conformers across methods.
+CCD-to-MOL2 calculation path for explicit inputs.
+The data archive includes aggregate strain sums and final structures for 450 models.
+A fresh per-conformer calculation requires the upstream engine, torsion library and
+matching CCD files. The packaging checks covered the archived statistics only.
 
 - `upstream.json`: original commit and SHA-256 hashes of five original files.
 - `upstream.py`: download, verify, and load the unmodified `strainfilter` engine.
