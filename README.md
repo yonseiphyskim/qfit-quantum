@@ -1,5 +1,7 @@
 # qFit-Quantum
 
+[![Download Code ZIP](https://img.shields.io/badge/Download-Code%20ZIP-0969DA.svg)](https://github.com/yonseiphyskim/qfit-quantum/releases/download/cs-20261222-v2/Quantum_qFit_Code_20261222_v2.zip)
+[![Download Data ZIP](https://img.shields.io/badge/Download-Data%20ZIP-087F72.svg)](https://github.com/yonseiphyskim/qfit-quantum/releases/download/cs-20261222-v2/Quantum_qFit_Data_20261222_v2.zip)
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 
 **qFit-Quantum** implements **Quantum-qFit**, the ligand conformer selection
